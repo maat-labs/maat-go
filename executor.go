@@ -29,12 +29,55 @@ var (
 	ErrExecutorStopped = errors.New("maat: executor stopped")
 )
 
+// ToolDispatchMode 指定执行器在认领工具调用（ClaimToolCall）之前采取的策略（P2-S4）。
+type ToolDispatchMode int
+
+const (
+	// DispatchAutoClaim 默认策略：立即认领、执行、续约并回传结果（需已注册对应 Tool 实现）。
+	DispatchAutoClaim ToolDispatchMode = iota
+	// DispatchDefer 延后策略：绝不调用 ClaimToolCall 或启动租约续约协程，保留工具调用为 pending，
+	// 供人工审批、异步回调或重启后的进程通过 Client.Tools.SubmitResult（隐式认领）回传结果。
+	DispatchDefer
+	// DispatchIgnore 忽略策略：既不认领也不触发 OnDefer，留给其他执行器处理。
+	DispatchIgnore
+)
+
+// ToolPolicyFunc 在执行器调用 ClaimToolCall 之前判定每个客户端工具调用的派发策略。
+type ToolPolicyFunc func(ctx context.Context, tc ToolCallInfo) ToolDispatchMode
+
+// ProjectAttachOption 配置 Executor.AttachProject。
+type ProjectAttachOption func(*projectAttachOptions)
+
+type projectAttachOptions struct {
+	afterID     uint64
+	resumeToken string
+	onCursor    func(id uint64, resumeToken string)
+}
+
+// AttachProjectAfterID 指定 AttachProject 从项目事件流 id > n 处开始订阅。
+func AttachProjectAfterID(id uint64) ProjectAttachOption {
+	return func(o *projectAttachOptions) { o.afterID = id }
+}
+
+// AttachProjectResumeToken 指定 AttachProject 从先前的项目事件流续传位置恢复订阅。
+func AttachProjectResumeToken(token string) ProjectAttachOption {
+	return func(o *projectAttachOptions) { o.resumeToken = token }
+}
+
+// AttachProjectOnCursor 在每条项目生命周期事件处理完成后回调当前游标（ID 与 ResumeToken），
+// 便于调用方持久化断点以供进程重启后恢复。
+func AttachProjectOnCursor(fn func(id uint64, resumeToken string)) ProjectAttachOption {
+	return func(o *projectAttachOptions) { o.onCursor = fn }
+}
+
 // Executor 只执行工具调用、不发送消息（spec §14.4 的 Executor 模式），适合把工具执行部署在
 // 发送消息的进程之外。用 Client.Executor 构造。
 type Executor struct {
-	c      *Client
-	tools  []Tool
-	onFork func(ctx context.Context, f ForkInfo) error
+	c       *Client
+	tools   []Tool
+	onFork  func(ctx context.Context, f ForkInfo) error
+	policy  ToolPolicyFunc
+	onDefer func(ctx context.Context, tc ToolCallInfo)
 }
 
 // OnFork 设置接入 fork 出的会话时的回调（spec §8.4）：Attach 在处理任何工具调用之前调用 fn，
@@ -46,6 +89,21 @@ func (x *Executor) OnFork(fn func(ctx context.Context, f ForkInfo) error) *Execu
 	return x
 }
 
+// WithToolPolicy 设置认领前的工具派发策略（P2-S4）。策略在 ClaimToolCall 之前求值：
+// 返回 DispatchDefer 时不认领、不续约，让调用在零租约开销下保持 pending；返回 DispatchIgnore 时跳过。
+// 返回 x 本身，便于链式调用。
+func (x *Executor) WithToolPolicy(fn ToolPolicyFunc) *Executor {
+	x.policy = fn
+	return x
+}
+
+// OnDefer 设置工具调用被策略判定为 DispatchDefer 时的回调（例如持久化审批单）。
+// 同一次 (tool_call_id, dispatch_attempt) 至多触发一次。返回 x 本身，便于链式调用。
+func (x *Executor) OnDefer(fn func(ctx context.Context, tc ToolCallInfo)) *Executor {
+	x.onDefer = fn
+	return x
+}
+
 // Executor 返回执行 tools 的 Executor。同一 Client 的所有执行器使用同一个 executor_id。
 func (c *Client) Executor(tools ...Tool) *Executor {
 	return &Executor{c: c, tools: append([]Tool(nil), tools...)}
@@ -53,13 +111,13 @@ func (c *Client) Executor(tools ...Tool) *Executor {
 
 // Attach 为会话执行工具调用，阻塞直到 ctx 结束（返回 ctx 的错误）或出现不可重试的错误（例如会话不存在）。
 // 它先用 ListPendingToolCalls 补拉接入前已经发起的调用，再订阅之后的已提交事件（不含 delta）；
-// 只认领注册了实现的工具，其余调用留给其他执行器。多个执行器同时接入同一会话时，每个调用只有一个
+// 只认领注册了实现的工具（或按 WithToolPolicy 判定），其余调用留给其他执行器。多个执行器同时接入同一会话时，每个调用只有一个
 // 执行器认领成功。
 func (x *Executor) Attach(ctx context.Context, sessionID string) error {
 	if x.c.err != nil {
 		return x.c.err
 	}
-	ex, err := newExecutor(ctx, x.c, "", x.tools)
+	ex, err := newExecutor(ctx, x.c, "", x.tools, x.policy, x.onDefer)
 	if err != nil {
 		return err
 	}
@@ -92,6 +150,59 @@ func (x *Executor) Attach(ctx context.Context, sessionID string) error {
 	return ctx.Err()
 }
 
+// projectExecutorEventTypes 是 AttachProject 订阅的项目级工具生命周期事件集合。
+var projectExecutorEventTypes = []string{
+	"agent.tool_call",
+	"tool_call.reopened",
+	"tool_call.failed",
+	"run.completed",
+	"run.failed",
+}
+
+// AttachProject 以单条项目级事件流同时服务项目内所有并发会话的工具调用（P2-S4）。
+// 它先用 ListPendingToolCalls（session_id=""）补拉项目内所有挂起的工具调用，
+// 再通过 Events.StreamProject 持续消费后续生命周期事件，并与 WithToolPolicy / OnDefer 无缝配合。
+// projectID 为空时使用 Client 的默认项目（WithProject），项目级 API Key 可留空。
+func (x *Executor) AttachProject(ctx context.Context, projectID string, opts ...ProjectAttachOption) error {
+	if x.c.err != nil {
+		return x.c.err
+	}
+	var o projectAttachOptions
+	for _, f := range opts {
+		f(&o)
+	}
+	ex, err := newExecutor(ctx, x.c, projectID, x.tools, x.policy, x.onDefer)
+	if err != nil {
+		return err
+	}
+	defer ex.close()
+	if err := ex.backfill(ctx, ""); err != nil {
+		return err
+	}
+	streamOpts := []ProjectStreamOption{
+		WithProjectID(ex.projectID),
+		WithEventTypes(projectExecutorEventTypes...),
+	}
+	if o.afterID > 0 {
+		streamOpts = append(streamOpts, AfterID(o.afterID))
+	}
+	if o.resumeToken != "" {
+		streamOpts = append(streamOpts, WithProjectResumeToken(o.resumeToken))
+	}
+	for pe, err := range x.c.Events.StreamProject(ctx, streamOpts...) {
+		if err != nil {
+			return err
+		}
+		if pe.Raw.Event != nil {
+			ex.handle(pe.Raw.Event)
+		}
+		if o.onCursor != nil {
+			o.onCursor(pe.ID, pe.ResumeToken)
+		}
+	}
+	return ctx.Err()
+}
+
 // forkInfoOf 读取 fork 出的会话的第一条事件 session.forked，取出 executor_state_ref。
 func forkInfoOf(ctx context.Context, x *Client, s *Session) (ForkInfo, error) {
 	info := ForkInfo{Session: s, From: *s.ForkedFrom}
@@ -113,11 +224,13 @@ func forkInfoOf(ctx context.Context, x *Client, s *Session) (ForkInfo, error) {
 	return info, nil
 }
 
-// executor 执行一次订阅中收到的工具调用：认领 → 执行（并发受限）→ 按 lease/3 续约 → 回传。
+// executor 执行一次订阅中收到的工具调用：策略判定 → 认领 → 执行（并发受限）→ 按 lease/3 续约 → 回传。
 type executor struct {
 	c         *Client
 	projectID string
 	tools     map[string]Tool
+	policy    ToolPolicyFunc
+	onDefer   func(ctx context.Context, tc ToolCallInfo)
 	sem       chan struct{}
 	ctx       context.Context
 	stop      context.CancelCauseFunc
@@ -126,13 +239,10 @@ type executor struct {
 	mu sync.Mutex
 	// calls 是每个调用最近一次派发；调用解决（或所属 Run 结束）时删除。
 	calls map[string]*dispatch
-	// known 记录调用的工具名与所属 Run：tool_call.reopened 事件不带这些信息。
-	known map[string]callInfo
-}
-
-type callInfo struct {
-	name  string
-	runID string
+	// deferred 记录已被策略延后的调用最后一次派发次数，避免补拉与事件流重复触发 OnDefer。
+	deferred map[string]uint32
+	// known 记录调用的元信息：tool_call.reopened 事件不带工具名与参数等信息。
+	known map[string]ToolCallInfo
 }
 
 type dispatch struct {
@@ -141,7 +251,9 @@ type dispatch struct {
 	cancel  context.CancelCauseFunc
 }
 
-func newExecutor(ctx context.Context, c *Client, projectID string, tools []Tool) (*executor, error) {
+func newExecutor(ctx context.Context, c *Client, projectID string, tools []Tool,
+	policy ToolPolicyFunc, onDefer func(ctx context.Context, tc ToolCallInfo),
+) (*executor, error) {
 	if _, err := toolDefinitions(tools); err != nil {
 		return nil, err
 	}
@@ -151,8 +263,9 @@ func newExecutor(ctx context.Context, c *Client, projectID string, tools []Tool)
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	return &executor{
-		c: c, projectID: c.projectID(projectID), tools: m, sem: make(chan struct{}, c.cfg.toolConcurrency), ctx: ctx, stop: stop,
-		calls: map[string]*dispatch{}, known: map[string]callInfo{},
+		c: c, projectID: c.projectID(projectID), tools: m, policy: policy, onDefer: onDefer,
+		sem: make(chan struct{}, c.cfg.toolConcurrency), ctx: ctx, stop: stop,
+		calls: map[string]*dispatch{}, deferred: map[string]uint32{}, known: map[string]ToolCallInfo{},
 	}, nil
 }
 
@@ -162,11 +275,14 @@ func (x *executor) close() {
 	x.wg.Wait()
 }
 
-// backfill 派发会话中已经发起、尚未被认领的调用（只列出注册了实现的工具）。
+// backfill 派发已经发起、尚未被认领的调用（sessionID 为空时覆盖项目内所有会话）。
 func (x *executor) backfill(ctx context.Context, sessionID string) error {
-	names := make([]string, 0, len(x.tools))
-	for n := range x.tools {
-		names = append(names, n)
+	var names []string
+	if x.policy == nil {
+		names = make([]string, 0, len(x.tools))
+		for n := range x.tools {
+			names = append(names, n)
+		}
 	}
 	token := ""
 	for {
@@ -216,36 +332,97 @@ func (x *executor) handle(e *maatv1.Event) {
 	}
 }
 
-// remember 记录由调用方执行、且注册了实现的调用。
+// remember 记录由调用方执行的调用；未配置策略时只记录注册了实现的工具。
 func (x *executor) remember(tc *maatv1.ToolCall) {
-	if tc.GetKind() == maatv1.ToolCallKind_TOOL_CALL_KIND_PLATFORM {
+	if tc == nil || tc.GetKind() == maatv1.ToolCallKind_TOOL_CALL_KIND_PLATFORM {
 		return
 	}
-	if _, ok := x.tools[tc.GetName()]; !ok {
-		return
+	if x.policy == nil {
+		if _, ok := x.tools[tc.GetName()]; !ok {
+			return
+		}
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.known[tc.GetId()] = callInfo{name: tc.GetName(), runID: tc.GetRunId()}
+	x.known[tc.GetId()] = toolCallInfoOf(tc)
 }
 
-// start 以第 attempt 次派发执行调用。同一次派发只执行一次；更新的派发（重新开放）取代旧的。
+// start 以第 attempt 次派发处理调用。同一次派发只处理一次；更新的派发（重新开放）取代旧的。
+// 若配置了策略，在调用 ClaimToolCall 之前先求值策略。
 func (x *executor) start(id string, attempt uint32) {
 	x.mu.Lock()
-	defer x.mu.Unlock()
 	info, ok := x.known[id]
 	if !ok || x.ctx.Err() != nil {
+		x.mu.Unlock()
 		return
 	}
-	if d, ok := x.calls[id]; ok {
+	if d, exists := x.calls[id]; exists && d.attempt >= attempt {
+		x.mu.Unlock()
+		return
+	}
+	if prev, exists := x.deferred[id]; exists && prev >= attempt {
+		x.mu.Unlock()
+		return
+	}
+	info.DispatchAttempt = attempt
+	policy := x.policy
+	x.mu.Unlock()
+
+	mode := DispatchAutoClaim
+	if policy != nil {
+		mode = policy(x.ctx, info)
+	}
+	switch mode {
+	case DispatchIgnore:
+		return
+	case DispatchDefer:
+		x.mu.Lock()
+		if x.ctx.Err() != nil {
+			x.mu.Unlock()
+			return
+		}
+		if prev, exists := x.deferred[id]; exists && prev >= attempt {
+			x.mu.Unlock()
+			return
+		}
+		if d, exists := x.calls[id]; exists {
+			if d.attempt >= attempt {
+				x.mu.Unlock()
+				return
+			}
+			d.cancel(ErrLeaseLost)
+			delete(x.calls, id)
+		}
+		x.deferred[id] = attempt
+		onDefer := x.onDefer
+		if onDefer != nil {
+			x.wg.Add(1)
+			go func() {
+				defer x.wg.Done()
+				onDefer(x.ctx, info)
+			}()
+		}
+		x.mu.Unlock()
+		return
+	}
+
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.ctx.Err() != nil {
+		return
+	}
+	t, hasTool := x.tools[info.Name]
+	if !hasTool {
+		return
+	}
+	if d, exists := x.calls[id]; exists {
 		if d.attempt >= attempt {
 			return
 		}
 		d.cancel(ErrLeaseLost)
 	}
 	ctx, cancel := context.WithCancelCause(x.ctx)
-	x.calls[id] = &dispatch{attempt: attempt, runID: info.runID, cancel: cancel}
-	t := x.tools[info.name]
+	x.calls[id] = &dispatch{attempt: attempt, runID: info.RunID, cancel: cancel}
 	x.wg.Add(1)
 	go func() {
 		defer x.wg.Done()
@@ -262,6 +439,7 @@ func (x *executor) finish(id string, cause error) {
 		d.cancel(cause)
 		delete(x.calls, id)
 	}
+	delete(x.deferred, id)
 	delete(x.known, id)
 }
 
@@ -276,13 +454,14 @@ func (x *executor) endRun(runID string) {
 		}
 	}
 	for id, info := range x.known {
-		if info.runID == runID {
+		if info.RunID == runID {
+			delete(x.deferred, id)
 			delete(x.known, id)
 		}
 	}
 }
 
-// execute 执行一次派发。ctx 被取消（调用取消、租约失效、Run 结束、执行器停止）时不回传结果。
+// execute 执行一次派发。ctx 被取消（调用取消、租约失效、Run 结束、执行器停止）或工具返回 ErrDefer 时不回传结果。
 func (x *executor) execute(ctx context.Context, cancel context.CancelCauseFunc, t Tool, id string) {
 	select {
 	case x.sem <- struct{}{}:
@@ -297,7 +476,11 @@ func (x *executor) execute(ctx context.Context, cancel context.CancelCauseFunc, 
 		x.logClaimError(ctx, log, err)
 		return
 	}
-	res, ref := x.run(ctx, cancel, t, id, claim)
+	res, ref, deferred := x.run(ctx, cancel, t, id, claim)
+	if deferred {
+		log.DebugContext(ctx, "maat: tool call deferred by handler; skipping submit")
+		return
+	}
 	if cause := context.Cause(ctx); cause != nil {
 		log.DebugContext(ctx, "maat: tool result dropped", slog.String("cause", cause.Error()))
 		return
@@ -340,14 +523,14 @@ func (x *executor) logClaimError(ctx context.Context, log *slog.Logger, err erro
 	}
 }
 
-// run 执行工具函数，期间按 lease/3 续约；返回结果与 executor_state_ref。
+// run 执行工具函数，期间按 lease/3 续约；返回结果、executor_state_ref 与是否延后（ErrDefer）。
 func (x *executor) run(ctx context.Context, cancel context.CancelCauseFunc, t Tool, id string,
-	claim *maatv1.ClaimToolCallResponse) (ToolResult, string) {
+	claim *maatv1.ClaimToolCallResponse) (ToolResult, string, bool) {
 	var raw json.RawMessage
 	if args := claim.GetArgs(); args != nil {
 		b, err := protojson.Marshal(args)
 		if err != nil {
-			return ErrorResult("maat: decode tool arguments: " + err.Error()), ""
+			return ErrorResult("maat: decode tool arguments: " + err.Error()), "", false
 		}
 		raw = b
 	}
@@ -364,10 +547,10 @@ func (x *executor) run(ctx context.Context, cancel context.CancelCauseFunc, t To
 		defer close(renewed)
 		x.renew(rctx, cancel, id, claim.GetLeaseToken())
 	}()
-	res := t.call(tctx, raw)
+	res, deferred := t.call(tctx, raw)
 	stopRenew()
 	<-renewed
-	return res, inv.ref()
+	return res, inv.ref(), deferred
 }
 
 // renew 每 lease/3 续约一次，直到 ctx 结束。续约被拒绝时以 ErrToolCallCancelled 或 ErrLeaseLost 取消调用；

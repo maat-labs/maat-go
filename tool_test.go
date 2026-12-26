@@ -218,7 +218,7 @@ func TestToolResultConversion(t *testing.T) {
 			if err := tt.tool.check(); err != nil {
 				t.Fatal(err)
 			}
-			got := tt.tool.call(context.Background(), json.RawMessage(tt.args))
+			got, _ := tt.tool.call(context.Background(), json.RawMessage(tt.args))
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("result = %#v\nwant     %#v", got, tt.want)
 			}

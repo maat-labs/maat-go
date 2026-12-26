@@ -31,22 +31,23 @@ type fakeBackend struct {
 	maatv1connect.UnimplementedApiKeyServiceHandler
 	maatv1connect.UnimplementedWebhookServiceHandler
 
-	whoAmI     func(ctx context.Context, req *connect.Request[maatv1.WhoAmIRequest]) (*connect.Response[maatv1.WhoAmIResponse], error)
-	create     func(req *maatv1.CreateSessionRequest) (*maatv1.CreateSessionResponse, error)
-	get        func(req *maatv1.GetSessionRequest) (*maatv1.GetSessionResponse, error)
-	list       func(req *maatv1.ListSessionsRequest) (*maatv1.ListSessionsResponse, error)
-	send       func(req *maatv1.SendMessageRequest) (*maatv1.SendMessageResponse, error)
-	listEvents func(req *maatv1.ListSessionEventsRequest) (*maatv1.ListSessionEventsResponse, error)
-	interrupt  func(req *maatv1.InterruptSessionRequest) (*maatv1.InterruptSessionResponse, error)
-	claim      func(req *maatv1.ClaimToolCallRequest) (*maatv1.ClaimToolCallResponse, error)
-	renew      func(req *maatv1.RenewToolCallLeaseRequest) (*maatv1.RenewToolCallLeaseResponse, error)
-	submit     func(req *maatv1.SubmitToolResultRequest) (*maatv1.SubmitToolResultResponse, error)
-	pending    func(req *maatv1.ListPendingToolCallsRequest) (*maatv1.ListPendingToolCallsResponse, error)
-	fork       func(req *maatv1.ForkSessionRequest) (*maatv1.ForkSessionResponse, error)
-	ckpts      func(req *maatv1.ListCheckpointsRequest) (*maatv1.ListCheckpointsResponse, error)
-	annotate   func(req *maatv1.AnnotateCheckpointRequest) (*maatv1.AnnotateCheckpointResponse, error)
-	getBlob    func(req *maatv1.GetBlobRequest) (*maatv1.GetBlobResponse, error)
-	threads    func(req *maatv1.ListThreadsRequest) (*maatv1.ListThreadsResponse, error)
+	whoAmI      func(ctx context.Context, req *connect.Request[maatv1.WhoAmIRequest]) (*connect.Response[maatv1.WhoAmIResponse], error)
+	create      func(req *maatv1.CreateSessionRequest) (*maatv1.CreateSessionResponse, error)
+	get         func(req *maatv1.GetSessionRequest) (*maatv1.GetSessionResponse, error)
+	list        func(req *maatv1.ListSessionsRequest) (*maatv1.ListSessionsResponse, error)
+	send        func(req *maatv1.SendMessageRequest) (*maatv1.SendMessageResponse, error)
+	listEvents  func(req *maatv1.ListSessionEventsRequest) (*maatv1.ListSessionEventsResponse, error)
+	interrupt   func(req *maatv1.InterruptSessionRequest) (*maatv1.InterruptSessionResponse, error)
+	claim       func(req *maatv1.ClaimToolCallRequest) (*maatv1.ClaimToolCallResponse, error)
+	renew       func(req *maatv1.RenewToolCallLeaseRequest) (*maatv1.RenewToolCallLeaseResponse, error)
+	submit      func(req *maatv1.SubmitToolResultRequest) (*maatv1.SubmitToolResultResponse, error)
+	submitBatch func(req *maatv1.SubmitToolResultsRequest) (*maatv1.SubmitToolResultsResponse, error)
+	pending     func(req *maatv1.ListPendingToolCallsRequest) (*maatv1.ListPendingToolCallsResponse, error)
+	fork        func(req *maatv1.ForkSessionRequest) (*maatv1.ForkSessionResponse, error)
+	ckpts       func(req *maatv1.ListCheckpointsRequest) (*maatv1.ListCheckpointsResponse, error)
+	annotate    func(req *maatv1.AnnotateCheckpointRequest) (*maatv1.AnnotateCheckpointResponse, error)
+	getBlob     func(req *maatv1.GetBlobRequest) (*maatv1.GetBlobResponse, error)
+	threads     func(req *maatv1.ListThreadsRequest) (*maatv1.ListThreadsResponse, error)
 
 	createProject func(req *maatv1.CreateProjectRequest) (*maatv1.CreateProjectResponse, error)
 	getProject    func(req *maatv1.GetProjectRequest) (*maatv1.GetProjectResponse, error)
@@ -139,6 +140,10 @@ func (f *fakeBackend) RenewToolCallLease(_ context.Context, req *connect.Request
 
 func (f *fakeBackend) SubmitToolResult(_ context.Context, req *connect.Request[maatv1.SubmitToolResultRequest]) (*connect.Response[maatv1.SubmitToolResultResponse], error) {
 	return respond(f.submit(req.Msg))
+}
+
+func (f *fakeBackend) SubmitToolResults(_ context.Context, req *connect.Request[maatv1.SubmitToolResultsRequest]) (*connect.Response[maatv1.SubmitToolResultsResponse], error) {
+	return respond(f.submitBatch(req.Msg))
 }
 
 func (f *fakeBackend) ListPendingToolCalls(_ context.Context, req *connect.Request[maatv1.ListPendingToolCallsRequest]) (*connect.Response[maatv1.ListPendingToolCallsResponse], error) {

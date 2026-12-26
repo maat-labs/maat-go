@@ -61,12 +61,12 @@ func (r *Run) Stream(ctx context.Context, opts ...StreamOption) iter.Seq2[Event,
 	o := newStreamOptions(opts)
 	return func(yield func(Event, error) bool) {
 		prj := r.c.projectID(r.ProjectID)
-		if len(r.tools) > 0 && !o.noAutoExecute {
+		if (len(r.tools) > 0 || o.toolPolicy != nil) && !o.noAutoExecute {
 			if r.c.err != nil {
 				yield(nil, r.c.err)
 				return
 			}
-			ex, err := newExecutor(ctx, r.c, prj, r.tools)
+			ex, err := newExecutor(ctx, r.c, prj, r.tools, o.toolPolicy, o.onDefer)
 			if err != nil {
 				yield(nil, err)
 				return

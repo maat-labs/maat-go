@@ -15,13 +15,21 @@ import (
 	maatv1 "github.com/bootun/maat-go/gen/maat/v1"
 )
 
+// ErrDefer 表示工具函数选择延后提交结果：执行器在捕获到该错误（含 fmt.Errorf 包装）时
+// 会安静跳过 SubmitToolResult，由外部流程（例如人工审批或外部异步回调）稍后通过
+// Client.Tools.SubmitResult 回传结果。
+//
+// 注意：对于长时间等待（例如需要等待数分钟或数小时的人工审批），推荐优先使用 WithToolPolicy
+// 返回 DispatchDefer，在调用 ClaimToolCall 之前就延后该调用，避免获取租约或因租约过期触发重试/失败。
+var ErrDefer = errors.New("maat: tool call deferred")
+
 // Tool 是由本进程执行的工具：声明（名字、描述、参数 schema）加上实现，用 NewTool 构造。
 // 把它传给 CreateSessionParams.Tools、WithTools 或 Client.Executor 后，SDK 在收到对应的工具调用时
 // 自动认领、执行、续约并回传结果（spec §14.4）。
 type Tool struct {
 	def     *maatv1.ToolDefinition
 	timeout time.Duration
-	call    func(ctx context.Context, args json.RawMessage) ToolResult
+	call    func(ctx context.Context, args json.RawMessage) (ToolResult, bool)
 	// err 是构造时的错误；非空时使用该工具的调用（创建会话、发送消息、Attach）返回它。
 	err error
 }
@@ -117,10 +125,10 @@ func NewTool[Args, Res any](name, description string, schema any, fn func(ctx co
 	def.Parameters = params
 	def.TimeoutSeconds = uint32((o.timeout + time.Second - 1) / time.Second)
 	def.MaxModelResultBytes = uint32(o.maxResultBytes)
-	t.call = func(ctx context.Context, raw json.RawMessage) ToolResult {
+	t.call = func(ctx context.Context, raw json.RawMessage) (ToolResult, bool) {
 		var args Args
 		if err := decodeArgs(raw, &args); err != nil {
-			return ErrorResult(fmt.Sprintf("invalid arguments for tool %s: %v", name, err))
+			return ErrorResult(fmt.Sprintf("invalid arguments for tool %s: %v", name, err)), false
 		}
 		return invoke(ctx, func(ctx context.Context) (any, error) { return fn(ctx, args) })
 	}
@@ -135,18 +143,22 @@ func decodeArgs(raw json.RawMessage, args any) error {
 	return json.Unmarshal(raw, args)
 }
 
-// invoke 执行工具函数并转换结果；panic 转为错误结果。
-func invoke(ctx context.Context, fn func(context.Context) (any, error)) (res ToolResult) {
+// invoke 执行工具函数并转换结果；返回 ErrDefer 时标记 deferred=true，panic 转为错误结果。
+func invoke(ctx context.Context, fn func(context.Context) (any, error)) (res ToolResult, deferred bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			res = ErrorResult(fmt.Sprintf("panic: %v\n%s", r, stackSummary()))
+			deferred = false
 		}
 	}()
 	v, err := fn(ctx)
 	if err != nil {
-		return ErrorResult(err.Error())
+		if errors.Is(err, ErrDefer) {
+			return ToolResult{}, true
+		}
+		return ErrorResult(err.Error()), false
 	}
-	return resultOf(v)
+	return resultOf(v), false
 }
 
 // resultOf 把工具函数的返回值转换为结果。

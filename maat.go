@@ -47,6 +47,8 @@ type Client struct {
 	Sessions *Sessions
 	// Events 读取与订阅项目级生命周期事件流（P2-S2）。
 	Events *Events
+	// Tools 显式认领、续约、回传（含隐式认领）与查询挂起的工具调用（P2-S4）。
+	Tools *Tools
 	// Webhooks 管理项目级 Durable Outbox Webhook 订阅与投递记录（P2-S2）。
 	Webhooks *Webhooks
 	// Checkpoints 列出与标注 checkpoint（spec §8）。
@@ -120,6 +122,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) bindFacades() {
 	c.Sessions = &Sessions{c: c}
 	c.Events = &Events{c: c}
+	c.Tools = &Tools{c: c}
 	c.Webhooks = &Webhooks{c: c}
 	c.Checkpoints = &Checkpoints{c: c}
 	c.Projects = &Projects{c: c}

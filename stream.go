@@ -23,6 +23,8 @@ type streamOptions struct {
 	subthreads    bool
 	afterSeq      uint64
 	resumeToken   string
+	toolPolicy    ToolPolicyFunc
+	onDefer       func(ctx context.Context, tc ToolCallInfo)
 	// executor 是 Run.Stream 内部创建的执行器。
 	executor *executor
 }
@@ -58,6 +60,18 @@ func AfterSeq(n uint64) StreamOption { return func(o *streamOptions) { o.afterSe
 // 同时设置 AfterSeq 时以续传位置为准。
 func WithResumeToken(token string) StreamOption {
 	return func(o *streamOptions) { o.resumeToken = token }
+}
+
+// WithToolPolicy 在 Run.Stream（及 Run.Wait）自动执行工具之前按调用信息决定认领、延后或忽略。
+// 当策略返回 DispatchDefer 时，执行器绝不调用 ClaimToolCall 也不启动续约协程，让工具调用以 pending 状态挂起。
+func WithToolPolicy(fn ToolPolicyFunc) StreamOption {
+	return func(o *streamOptions) { o.toolPolicy = fn }
+}
+
+// WithOnDefer 设置 Run.Stream（及 Run.Wait）中工具调用被 WithToolPolicy 延后（DispatchDefer）时的回调，
+// 同一次 (tool_call_id, dispatch_attempt) 至多触发一次。
+func WithOnDefer(fn func(ctx context.Context, tc ToolCallInfo)) StreamOption {
+	return func(o *streamOptions) { o.onDefer = fn }
 }
 
 // subscription 是一次会话事件订阅的参数。
