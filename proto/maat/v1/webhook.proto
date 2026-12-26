@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package maat.v1;
+
+import "google/protobuf/timestamp.proto";
+import "maat/v1/common.proto";
+
+// WebhookService 管理项目级的 Durable Outbox Webhook 订阅与投递记录（P2-S2）。
+service WebhookService {
+  rpc CreateWebhook(CreateWebhookRequest) returns (CreateWebhookResponse);
+  rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateWebhook(UpdateWebhookRequest) returns (UpdateWebhookResponse);
+  rpc DeleteWebhook(DeleteWebhookRequest) returns (DeleteWebhookResponse);
+  rpc ListWebhookDeliveries(ListWebhookDeliveriesRequest) returns (ListWebhookDeliveriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// WebhookDeliveryStatus 是 Webhook 投递任务的状态。
+enum WebhookDeliveryStatus {
+  WEBHOOK_DELIVERY_STATUS_UNSPECIFIED = 0;
+  WEBHOOK_DELIVERY_STATUS_PENDING = 1;
+  WEBHOOK_DELIVERY_STATUS_DELIVERED = 2;
+  WEBHOOK_DELIVERY_STATUS_DEAD_LETTER = 3;
+}
+
+// Webhook 是项目级 Webhook 订阅。签名密钥不在响应中回显。
+message Webhook {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string url = 4;
+  // 订阅的生命周期事件类型；为空表示全部生命周期事件。
+  repeated string event_types = 5;
+  bool enabled = 6;
+  string created_by = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// WebhookDelivery 是一条事件向某个 Webhook 的投递记录。
+message WebhookDelivery {
+  string id = 1;
+  string webhook_id = 2;
+  string project_id = 3;
+  uint64 event_id = 4;
+  WebhookDeliveryStatus status = 5;
+  uint32 attempts = 6;
+  google.protobuf.Timestamp next_attempt_at = 7;
+  int32 last_status_code = 8;
+  string last_error = 9;
+  google.protobuf.Timestamp delivered_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message CreateWebhookRequest {
+  string project_id = 1;
+  string name = 2;
+  string url = 3;
+  // 可选：调用方提供的签名密钥；为空时服务端生成随机密钥并在响应中一次性返回。
+  string signing_secret = 4;
+  // 订阅的生命周期事件类型；为空表示全部生命周期事件。
+  repeated string event_types = 5;
+  // 可选：是否启用；未设置时默认为 true。
+  optional bool enabled = 6;
+}
+
+message CreateWebhookResponse {
+  Webhook webhook = 1;
+  // 仅在创建时返回一次的签名密钥明文（用于校验 X-Maat-Signature）。
+  string signing_secret = 2;
+}
+
+message ListWebhooksRequest {
+  string project_id = 1;
+}
+
+message ListWebhooksResponse {
+  repeated Webhook webhooks = 1;
+}
+
+message UpdateWebhookRequest {
+  string project_id = 1;
+  string webhook_id = 2;
+  optional string name = 3;
+  optional string url = 4;
+  // replace_event_types 为 true 时用 event_types 覆盖（可清空为订阅全部）；为 false 时保持不变。
+  bool replace_event_types = 5;
+  repeated string event_types = 6;
+  optional bool enabled = 7;
+  // 可选：轮换签名密钥；非空时更新密文。
+  optional string signing_secret = 8;
+}
+
+message UpdateWebhookResponse {
+  Webhook webhook = 1;
+}
+
+message DeleteWebhookRequest {
+  string project_id = 1;
+  string webhook_id = 2;
+}
+
+message DeleteWebhookResponse {}
+
+message ListWebhookDeliveriesRequest {
+  string project_id = 1;
+  string webhook_id = 2;
+  WebhookDeliveryStatus status = 3;
+  PageRequest page = 4;
+}
+
+message ListWebhookDeliveriesResponse {
+  repeated WebhookDelivery deliveries = 1;
+  PageResponse page = 2;
+}

@@ -39,6 +39,8 @@ service SessionService {
   }
   // AnnotateCheckpoint 事后为 checkpoint 标注 executor_state_ref（spec §8.4）。
   rpc AnnotateCheckpoint(AnnotateCheckpointRequest) returns (AnnotateCheckpointResponse);
+  // UpdateSessionContext 增量更新或删除线程的动态上下文块（P2-S3）。
+  rpc UpdateSessionContext(UpdateSessionContextRequest) returns (UpdateSessionContextResponse);
 }
 
 // SessionStatus 是全部线程状态的聚合（spec §4.3）。
@@ -261,6 +263,8 @@ message CreateSessionRequest {
   string project_id = 9;
   // 首条消息的幂等键。
   string client_message_id = 10;
+  // 可选：会话初始动态上下文块（P2-S3）：PREFIX 块固定在前缀缓存区，TAIL 块仅作用于首个 Run。
+  repeated ContextBlock context_blocks = 11;
 }
 
 message CreateSessionResponse {
@@ -305,6 +309,8 @@ message SendMessageRequest {
   // 先中断当前 Run，再投递。
   bool interrupt = 7;
   string project_id = 8;
+  // 可选：随本消息附带的动态上下文块（P2-S3）：PREFIX 块按 key 合并更新，TAIL 块仅作用于本轮 Run。
+  repeated ContextBlock context_blocks = 9;
 }
 
 message SendMessageResponse {
@@ -439,4 +445,21 @@ message AnnotateCheckpointRequest {
 
 message AnnotateCheckpointResponse {
   Checkpoint checkpoint = 1;
+}
+
+message UpdateSessionContextRequest {
+  string project_id = 1;
+  string session_id = 2;
+  // 为空时更新 primary 线程。
+  string thread_id = 3;
+  // 按 key 新增或覆盖的上下文块。
+  repeated ContextBlock upsert_blocks = 4;
+  // 要移除的上下文块 key。
+  repeated string remove_keys = 5;
+}
+
+message UpdateSessionContextResponse {
+  string thread_id = 1;
+  // 更新后当前生效的上下文块（PREFIX 在前、TAIL 在后，各按 key 排序）。
+  repeated ContextBlock blocks = 2;
 }

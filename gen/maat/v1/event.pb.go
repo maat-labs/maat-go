@@ -2801,6 +2801,325 @@ func (x *ListSessionEventsResponse) GetPage() *PageResponse {
 	return nil
 }
 
+// ProjectEvent 是项目级生命周期事件流中的一条记录（P2-S2）。
+type ProjectEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 项目事件流中的单调递增序号（project_event_feed.id）。
+	Id            uint64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId     string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Event         *Event `protobuf:"bytes,3,opt,name=event,proto3" json:"event,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectEvent) Reset() {
+	*x = ProjectEvent{}
+	mi := &file_maat_v1_event_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectEvent) ProtoMessage() {}
+
+func (x *ProjectEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_event_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectEvent.ProtoReflect.Descriptor instead.
+func (*ProjectEvent) Descriptor() ([]byte, []int) {
+	return file_maat_v1_event_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ProjectEvent) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ProjectEvent) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ProjectEvent) GetEvent() *Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+type StreamProjectEventsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// 续传位置；为空时从 after_id 开始。
+	ResumeToken string `protobuf:"bytes,2,opt,name=resume_token,json=resumeToken,proto3" json:"resume_token,omitempty"`
+	// 首次订阅的起点：只返回 id > after_id 的事件。
+	AfterId uint64 `protobuf:"varint,3,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`
+	// 只推送这些生命周期事件类型；为空表示全部生命周期事件。
+	Types         []string `protobuf:"bytes,4,rep,name=types,proto3" json:"types,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamProjectEventsRequest) Reset() {
+	*x = StreamProjectEventsRequest{}
+	mi := &file_maat_v1_event_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamProjectEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamProjectEventsRequest) ProtoMessage() {}
+
+func (x *StreamProjectEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_event_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamProjectEventsRequest.ProtoReflect.Descriptor instead.
+func (*StreamProjectEventsRequest) Descriptor() ([]byte, []int) {
+	return file_maat_v1_event_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *StreamProjectEventsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *StreamProjectEventsRequest) GetResumeToken() string {
+	if x != nil {
+		return x.ResumeToken
+	}
+	return ""
+}
+
+func (x *StreamProjectEventsRequest) GetAfterId() uint64 {
+	if x != nil {
+		return x.AfterId
+	}
+	return 0
+}
+
+func (x *StreamProjectEventsRequest) GetTypes() []string {
+	if x != nil {
+		return x.Types
+	}
+	return nil
+}
+
+type StreamProjectEventsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 生命周期事件；控制事件（如 stream.heartbeat / stream.reset）时为空。
+	ProjectEvent *ProjectEvent `protobuf:"bytes,1,opt,name=project_event,json=projectEvent,proto3" json:"project_event,omitempty"`
+	// 处理完这条记录后的续传位置。
+	ResumeToken string `protobuf:"bytes,2,opt,name=resume_token,json=resumeToken,proto3" json:"resume_token,omitempty"`
+	// 控制事件（例如 stream.heartbeat、stream.reset），与 project_event 二选一。
+	ControlEvent  *Event `protobuf:"bytes,3,opt,name=control_event,json=controlEvent,proto3" json:"control_event,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamProjectEventsResponse) Reset() {
+	*x = StreamProjectEventsResponse{}
+	mi := &file_maat_v1_event_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamProjectEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamProjectEventsResponse) ProtoMessage() {}
+
+func (x *StreamProjectEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_event_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamProjectEventsResponse.ProtoReflect.Descriptor instead.
+func (*StreamProjectEventsResponse) Descriptor() ([]byte, []int) {
+	return file_maat_v1_event_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *StreamProjectEventsResponse) GetProjectEvent() *ProjectEvent {
+	if x != nil {
+		return x.ProjectEvent
+	}
+	return nil
+}
+
+func (x *StreamProjectEventsResponse) GetResumeToken() string {
+	if x != nil {
+		return x.ResumeToken
+	}
+	return ""
+}
+
+func (x *StreamProjectEventsResponse) GetControlEvent() *Event {
+	if x != nil {
+		return x.ControlEvent
+	}
+	return nil
+}
+
+type ListProjectEventsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// 返回 id > after_id 的事件；给了 page_token 时以 token 为准。
+	AfterId uint64 `protobuf:"varint,2,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`
+	// page_size ≤ 500。
+	Page *PageRequest `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	// 只返回这些生命周期事件类型；为空表示全部生命周期事件。
+	Types         []string `protobuf:"bytes,4,rep,name=types,proto3" json:"types,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectEventsRequest) Reset() {
+	*x = ListProjectEventsRequest{}
+	mi := &file_maat_v1_event_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectEventsRequest) ProtoMessage() {}
+
+func (x *ListProjectEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_event_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectEventsRequest) Descriptor() ([]byte, []int) {
+	return file_maat_v1_event_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListProjectEventsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListProjectEventsRequest) GetAfterId() uint64 {
+	if x != nil {
+		return x.AfterId
+	}
+	return 0
+}
+
+func (x *ListProjectEventsRequest) GetPage() *PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListProjectEventsRequest) GetTypes() []string {
+	if x != nil {
+		return x.Types
+	}
+	return nil
+}
+
+type ListProjectEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*ProjectEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	Page          *PageResponse          `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectEventsResponse) Reset() {
+	*x = ListProjectEventsResponse{}
+	mi := &file_maat_v1_event_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectEventsResponse) ProtoMessage() {}
+
+func (x *ListProjectEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_event_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectEventsResponse) Descriptor() ([]byte, []int) {
+	return file_maat_v1_event_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListProjectEventsResponse) GetEvents() []*ProjectEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListProjectEventsResponse) GetPage() *PageResponse {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 var File_maat_v1_event_proto protoreflect.FileDescriptor
 
 const file_maat_v1_event_proto_rawDesc = "" +
@@ -3021,10 +3340,36 @@ const file_maat_v1_event_proto_rawDesc = "" +
 	"expandRefs\"n\n" +
 	"\x19ListSessionEventsResponse\x12&\n" +
 	"\x06events\x18\x01 \x03(\v2\x0e.maat.v1.EventR\x06events\x12)\n" +
-	"\x04page\x18\x02 \x01(\v2\x15.maat.v1.PageResponseR\x04page2\xd3\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x15.maat.v1.PageResponseR\x04page\"c\n" +
+	"\fProjectEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12$\n" +
+	"\x05event\x18\x03 \x01(\v2\x0e.maat.v1.EventR\x05event\"\x8f\x01\n" +
+	"\x1aStreamProjectEventsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
+	"\fresume_token\x18\x02 \x01(\tR\vresumeToken\x12\x19\n" +
+	"\bafter_id\x18\x03 \x01(\x04R\aafterId\x12\x14\n" +
+	"\x05types\x18\x04 \x03(\tR\x05types\"\xb1\x01\n" +
+	"\x1bStreamProjectEventsResponse\x12:\n" +
+	"\rproject_event\x18\x01 \x01(\v2\x15.maat.v1.ProjectEventR\fprojectEvent\x12!\n" +
+	"\fresume_token\x18\x02 \x01(\tR\vresumeToken\x123\n" +
+	"\rcontrol_event\x18\x03 \x01(\v2\x0e.maat.v1.EventR\fcontrolEvent\"\x94\x01\n" +
+	"\x18ListProjectEventsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x19\n" +
+	"\bafter_id\x18\x02 \x01(\x04R\aafterId\x12(\n" +
+	"\x04page\x18\x03 \x01(\v2\x14.maat.v1.PageRequestR\x04page\x12\x14\n" +
+	"\x05types\x18\x04 \x03(\tR\x05types\"u\n" +
+	"\x19ListProjectEventsResponse\x12-\n" +
+	"\x06events\x18\x01 \x03(\v2\x15.maat.v1.ProjectEventR\x06events\x12)\n" +
+	"\x04page\x18\x02 \x01(\v2\x15.maat.v1.PageResponseR\x04page2\x98\x03\n" +
 	"\fEventService\x12b\n" +
 	"\x13StreamSessionEvents\x12#.maat.v1.StreamSessionEventsRequest\x1a$.maat.v1.StreamSessionEventsResponse0\x01\x12_\n" +
-	"\x11ListSessionEvents\x12!.maat.v1.ListSessionEventsRequest\x1a\".maat.v1.ListSessionEventsResponse\"\x03\x90\x02\x01B\x84\x01\n" +
+	"\x11ListSessionEvents\x12!.maat.v1.ListSessionEventsRequest\x1a\".maat.v1.ListSessionEventsResponse\"\x03\x90\x02\x01\x12b\n" +
+	"\x13StreamProjectEvents\x12#.maat.v1.StreamProjectEventsRequest\x1a$.maat.v1.StreamProjectEventsResponse0\x01\x12_\n" +
+	"\x11ListProjectEvents\x12!.maat.v1.ListProjectEventsRequest\x1a\".maat.v1.ListProjectEventsResponse\"\x03\x90\x02\x01B\x84\x01\n" +
 	"\vcom.maat.v1B\n" +
 	"EventProtoP\x01Z,github.com/bootun/maat-go/gen/maat/v1;maatv1\xa2\x02\x03MXX\xaa\x02\aMaat.V1\xca\x02\aMaat\\V1\xe2\x02\x13Maat\\V1\\GPBMetadata\xea\x02\bMaat::V1b\x06proto3"
 
@@ -3040,7 +3385,7 @@ func file_maat_v1_event_proto_rawDescGZIP() []byte {
 	return file_maat_v1_event_proto_rawDescData
 }
 
-var file_maat_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_maat_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_maat_v1_event_proto_goTypes = []any{
 	(*Event)(nil),                       // 0: maat.v1.Event
 	(*SessionCreated)(nil),              // 1: maat.v1.SessionCreated
@@ -3078,24 +3423,29 @@ var file_maat_v1_event_proto_goTypes = []any{
 	(*StreamSessionEventsResponse)(nil), // 33: maat.v1.StreamSessionEventsResponse
 	(*ListSessionEventsRequest)(nil),    // 34: maat.v1.ListSessionEventsRequest
 	(*ListSessionEventsResponse)(nil),   // 35: maat.v1.ListSessionEventsResponse
-	nil,                                 // 36: maat.v1.SessionCreated.MetadataEntry
-	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
-	(SessionStatus)(0),                  // 38: maat.v1.SessionStatus
-	(ThreadMode)(0),                     // 39: maat.v1.ThreadMode
-	(ThreadStatus)(0),                   // 40: maat.v1.ThreadStatus
-	(StopReason)(0),                     // 41: maat.v1.StopReason
-	(RunTrigger)(0),                     // 42: maat.v1.RunTrigger
-	(*Usage)(nil),                       // 43: maat.v1.Usage
-	(InboxKind)(0),                      // 44: maat.v1.InboxKind
-	(*MessageInput)(nil),                // 45: maat.v1.MessageInput
-	(Delivery)(0),                       // 46: maat.v1.Delivery
-	(*ToolCall)(nil),                    // 47: maat.v1.ToolCall
-	(*ToolResult)(nil),                  // 48: maat.v1.ToolResult
-	(*PageRequest)(nil),                 // 49: maat.v1.PageRequest
-	(*PageResponse)(nil),                // 50: maat.v1.PageResponse
+	(*ProjectEvent)(nil),                // 36: maat.v1.ProjectEvent
+	(*StreamProjectEventsRequest)(nil),  // 37: maat.v1.StreamProjectEventsRequest
+	(*StreamProjectEventsResponse)(nil), // 38: maat.v1.StreamProjectEventsResponse
+	(*ListProjectEventsRequest)(nil),    // 39: maat.v1.ListProjectEventsRequest
+	(*ListProjectEventsResponse)(nil),   // 40: maat.v1.ListProjectEventsResponse
+	nil,                                 // 41: maat.v1.SessionCreated.MetadataEntry
+	(*timestamppb.Timestamp)(nil),       // 42: google.protobuf.Timestamp
+	(SessionStatus)(0),                  // 43: maat.v1.SessionStatus
+	(ThreadMode)(0),                     // 44: maat.v1.ThreadMode
+	(ThreadStatus)(0),                   // 45: maat.v1.ThreadStatus
+	(StopReason)(0),                     // 46: maat.v1.StopReason
+	(RunTrigger)(0),                     // 47: maat.v1.RunTrigger
+	(*Usage)(nil),                       // 48: maat.v1.Usage
+	(InboxKind)(0),                      // 49: maat.v1.InboxKind
+	(*MessageInput)(nil),                // 50: maat.v1.MessageInput
+	(Delivery)(0),                       // 51: maat.v1.Delivery
+	(*ToolCall)(nil),                    // 52: maat.v1.ToolCall
+	(*ToolResult)(nil),                  // 53: maat.v1.ToolResult
+	(*PageRequest)(nil),                 // 54: maat.v1.PageRequest
+	(*PageResponse)(nil),                // 55: maat.v1.PageResponse
 }
 var file_maat_v1_event_proto_depIdxs = []int32{
-	37, // 0: maat.v1.Event.time:type_name -> google.protobuf.Timestamp
+	42, // 0: maat.v1.Event.time:type_name -> google.protobuf.Timestamp
 	1,  // 1: maat.v1.Event.session_created:type_name -> maat.v1.SessionCreated
 	2,  // 2: maat.v1.Event.session_forked:type_name -> maat.v1.SessionForked
 	3,  // 3: maat.v1.Event.session_status_changed:type_name -> maat.v1.SessionStatusChanged
@@ -3127,34 +3477,44 @@ var file_maat_v1_event_proto_depIdxs = []int32{
 	29, // 29: maat.v1.Event.stream_heartbeat:type_name -> maat.v1.StreamHeartbeat
 	30, // 30: maat.v1.Event.stream_reset:type_name -> maat.v1.StreamReset
 	31, // 31: maat.v1.Event.stream_lagged:type_name -> maat.v1.StreamLagged
-	36, // 32: maat.v1.SessionCreated.metadata:type_name -> maat.v1.SessionCreated.MetadataEntry
-	38, // 33: maat.v1.SessionStatusChanged.status:type_name -> maat.v1.SessionStatus
-	39, // 34: maat.v1.ThreadCreated.mode:type_name -> maat.v1.ThreadMode
-	40, // 35: maat.v1.ThreadStatusChanged.status:type_name -> maat.v1.ThreadStatus
-	41, // 36: maat.v1.ThreadStatusChanged.stop_reason:type_name -> maat.v1.StopReason
-	42, // 37: maat.v1.RunStarted.trigger:type_name -> maat.v1.RunTrigger
-	41, // 38: maat.v1.RunCompleted.stop_reason:type_name -> maat.v1.StopReason
-	43, // 39: maat.v1.RunCompleted.usage:type_name -> maat.v1.Usage
-	44, // 40: maat.v1.UserMessage.kind:type_name -> maat.v1.InboxKind
-	45, // 41: maat.v1.UserMessage.content:type_name -> maat.v1.MessageInput
-	46, // 42: maat.v1.UserMessage.delivery:type_name -> maat.v1.Delivery
-	47, // 43: maat.v1.AgentToolCall.tool_call:type_name -> maat.v1.ToolCall
-	37, // 44: maat.v1.ToolCallClaimed.lease_expires_at:type_name -> google.protobuf.Timestamp
-	48, // 45: maat.v1.ToolCallCompleted.result:type_name -> maat.v1.ToolResult
-	43, // 46: maat.v1.StepCompleted.usage:type_name -> maat.v1.Usage
+	41, // 32: maat.v1.SessionCreated.metadata:type_name -> maat.v1.SessionCreated.MetadataEntry
+	43, // 33: maat.v1.SessionStatusChanged.status:type_name -> maat.v1.SessionStatus
+	44, // 34: maat.v1.ThreadCreated.mode:type_name -> maat.v1.ThreadMode
+	45, // 35: maat.v1.ThreadStatusChanged.status:type_name -> maat.v1.ThreadStatus
+	46, // 36: maat.v1.ThreadStatusChanged.stop_reason:type_name -> maat.v1.StopReason
+	47, // 37: maat.v1.RunStarted.trigger:type_name -> maat.v1.RunTrigger
+	46, // 38: maat.v1.RunCompleted.stop_reason:type_name -> maat.v1.StopReason
+	48, // 39: maat.v1.RunCompleted.usage:type_name -> maat.v1.Usage
+	49, // 40: maat.v1.UserMessage.kind:type_name -> maat.v1.InboxKind
+	50, // 41: maat.v1.UserMessage.content:type_name -> maat.v1.MessageInput
+	51, // 42: maat.v1.UserMessage.delivery:type_name -> maat.v1.Delivery
+	52, // 43: maat.v1.AgentToolCall.tool_call:type_name -> maat.v1.ToolCall
+	42, // 44: maat.v1.ToolCallClaimed.lease_expires_at:type_name -> google.protobuf.Timestamp
+	53, // 45: maat.v1.ToolCallCompleted.result:type_name -> maat.v1.ToolResult
+	48, // 46: maat.v1.StepCompleted.usage:type_name -> maat.v1.Usage
 	0,  // 47: maat.v1.StreamSessionEventsResponse.event:type_name -> maat.v1.Event
-	49, // 48: maat.v1.ListSessionEventsRequest.page:type_name -> maat.v1.PageRequest
+	54, // 48: maat.v1.ListSessionEventsRequest.page:type_name -> maat.v1.PageRequest
 	0,  // 49: maat.v1.ListSessionEventsResponse.events:type_name -> maat.v1.Event
-	50, // 50: maat.v1.ListSessionEventsResponse.page:type_name -> maat.v1.PageResponse
-	32, // 51: maat.v1.EventService.StreamSessionEvents:input_type -> maat.v1.StreamSessionEventsRequest
-	34, // 52: maat.v1.EventService.ListSessionEvents:input_type -> maat.v1.ListSessionEventsRequest
-	33, // 53: maat.v1.EventService.StreamSessionEvents:output_type -> maat.v1.StreamSessionEventsResponse
-	35, // 54: maat.v1.EventService.ListSessionEvents:output_type -> maat.v1.ListSessionEventsResponse
-	53, // [53:55] is the sub-list for method output_type
-	51, // [51:53] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	55, // 50: maat.v1.ListSessionEventsResponse.page:type_name -> maat.v1.PageResponse
+	0,  // 51: maat.v1.ProjectEvent.event:type_name -> maat.v1.Event
+	36, // 52: maat.v1.StreamProjectEventsResponse.project_event:type_name -> maat.v1.ProjectEvent
+	0,  // 53: maat.v1.StreamProjectEventsResponse.control_event:type_name -> maat.v1.Event
+	54, // 54: maat.v1.ListProjectEventsRequest.page:type_name -> maat.v1.PageRequest
+	36, // 55: maat.v1.ListProjectEventsResponse.events:type_name -> maat.v1.ProjectEvent
+	55, // 56: maat.v1.ListProjectEventsResponse.page:type_name -> maat.v1.PageResponse
+	32, // 57: maat.v1.EventService.StreamSessionEvents:input_type -> maat.v1.StreamSessionEventsRequest
+	34, // 58: maat.v1.EventService.ListSessionEvents:input_type -> maat.v1.ListSessionEventsRequest
+	37, // 59: maat.v1.EventService.StreamProjectEvents:input_type -> maat.v1.StreamProjectEventsRequest
+	39, // 60: maat.v1.EventService.ListProjectEvents:input_type -> maat.v1.ListProjectEventsRequest
+	33, // 61: maat.v1.EventService.StreamSessionEvents:output_type -> maat.v1.StreamSessionEventsResponse
+	35, // 62: maat.v1.EventService.ListSessionEvents:output_type -> maat.v1.ListSessionEventsResponse
+	38, // 63: maat.v1.EventService.StreamProjectEvents:output_type -> maat.v1.StreamProjectEventsResponse
+	40, // 64: maat.v1.EventService.ListProjectEvents:output_type -> maat.v1.ListProjectEventsResponse
+	61, // [61:65] is the sub-list for method output_type
+	57, // [57:61] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_maat_v1_event_proto_init() }
@@ -3205,7 +3565,7 @@ func file_maat_v1_event_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_event_proto_rawDesc), len(file_maat_v1_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   37,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

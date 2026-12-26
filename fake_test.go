@@ -29,6 +29,7 @@ type fakeBackend struct {
 	maatv1connect.UnimplementedModelServiceHandler
 	maatv1connect.UnimplementedAgentServiceHandler
 	maatv1connect.UnimplementedApiKeyServiceHandler
+	maatv1connect.UnimplementedWebhookServiceHandler
 
 	whoAmI     func(ctx context.Context, req *connect.Request[maatv1.WhoAmIRequest]) (*connect.Response[maatv1.WhoAmIResponse], error)
 	create     func(req *maatv1.CreateSessionRequest) (*maatv1.CreateSessionResponse, error)
@@ -81,6 +82,16 @@ type fakeBackend struct {
 	createAPIKey func(req *maatv1.CreateApiKeyRequest) (*maatv1.CreateApiKeyResponse, error)
 	listAPIKeys  func(req *maatv1.ListApiKeysRequest) (*maatv1.ListApiKeysResponse, error)
 	revokeAPIKey func(req *maatv1.RevokeApiKeyRequest) (*maatv1.RevokeApiKeyResponse, error)
+
+	updateContext       func(req *maatv1.UpdateSessionContextRequest) (*maatv1.UpdateSessionContextResponse, error)
+	listProjectEvents   func(req *maatv1.ListProjectEventsRequest) (*maatv1.ListProjectEventsResponse, error)
+	projectConns        []func(ctx context.Context, st *connect.ServerStream[maatv1.StreamProjectEventsResponse]) error
+	projectStreamReqs   []*maatv1.StreamProjectEventsRequest
+	createWebhook       func(req *maatv1.CreateWebhookRequest) (*maatv1.CreateWebhookResponse, error)
+	listWebhooks        func(req *maatv1.ListWebhooksRequest) (*maatv1.ListWebhooksResponse, error)
+	updateWebhook       func(req *maatv1.UpdateWebhookRequest) (*maatv1.UpdateWebhookResponse, error)
+	deleteWebhook       func(req *maatv1.DeleteWebhookRequest) (*maatv1.DeleteWebhookResponse, error)
+	listWebhookDelivery func(req *maatv1.ListWebhookDeliveriesRequest) (*maatv1.ListWebhookDeliveriesResponse, error)
 
 	// conns[i] 是第 i 个事件流连接的行为；超出时连接一直保持到客户端断开。
 	conns []func(ctx context.Context, st *connect.ServerStream[maatv1.StreamSessionEventsResponse]) error
@@ -274,6 +285,54 @@ func (f *fakeBackend) RevokeApiKey(_ context.Context, req *connect.Request[maatv
 	return respond(f.revokeAPIKey(req.Msg))
 }
 
+func (f *fakeBackend) UpdateSessionContext(_ context.Context, req *connect.Request[maatv1.UpdateSessionContextRequest]) (*connect.Response[maatv1.UpdateSessionContextResponse], error) {
+	return respond(f.updateContext(req.Msg))
+}
+
+func (f *fakeBackend) ListProjectEvents(_ context.Context, req *connect.Request[maatv1.ListProjectEventsRequest]) (*connect.Response[maatv1.ListProjectEventsResponse], error) {
+	return respond(f.listProjectEvents(req.Msg))
+}
+
+func (f *fakeBackend) StreamProjectEvents(ctx context.Context, req *connect.Request[maatv1.StreamProjectEventsRequest],
+	st *connect.ServerStream[maatv1.StreamProjectEventsResponse],
+) error {
+	f.mu.Lock()
+	i := len(f.projectStreamReqs)
+	f.projectStreamReqs = append(f.projectStreamReqs, req.Msg)
+	f.mu.Unlock()
+	if i >= len(f.projectConns) {
+		<-ctx.Done()
+		return nil
+	}
+	return f.projectConns[i](ctx, st)
+}
+
+func (f *fakeBackend) projectStreams() []*maatv1.StreamProjectEventsRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]*maatv1.StreamProjectEventsRequest(nil), f.projectStreamReqs...)
+}
+
+func (f *fakeBackend) CreateWebhook(_ context.Context, req *connect.Request[maatv1.CreateWebhookRequest]) (*connect.Response[maatv1.CreateWebhookResponse], error) {
+	return respond(f.createWebhook(req.Msg))
+}
+
+func (f *fakeBackend) ListWebhooks(_ context.Context, req *connect.Request[maatv1.ListWebhooksRequest]) (*connect.Response[maatv1.ListWebhooksResponse], error) {
+	return respond(f.listWebhooks(req.Msg))
+}
+
+func (f *fakeBackend) UpdateWebhook(_ context.Context, req *connect.Request[maatv1.UpdateWebhookRequest]) (*connect.Response[maatv1.UpdateWebhookResponse], error) {
+	return respond(f.updateWebhook(req.Msg))
+}
+
+func (f *fakeBackend) DeleteWebhook(_ context.Context, req *connect.Request[maatv1.DeleteWebhookRequest]) (*connect.Response[maatv1.DeleteWebhookResponse], error) {
+	return respond(f.deleteWebhook(req.Msg))
+}
+
+func (f *fakeBackend) ListWebhookDeliveries(_ context.Context, req *connect.Request[maatv1.ListWebhookDeliveriesRequest]) (*connect.Response[maatv1.ListWebhookDeliveriesResponse], error) {
+	return respond(f.listWebhookDelivery(req.Msg))
+}
+
 func (f *fakeBackend) StreamSessionEvents(ctx context.Context, req *connect.Request[maatv1.StreamSessionEventsRequest],
 	st *connect.ServerStream[maatv1.StreamSessionEventsResponse]) error {
 	f.mu.Lock()
@@ -322,6 +381,7 @@ func newTestClient(t *testing.T, f *fakeBackend) *Client {
 	mux.Handle(maatv1connect.NewModelServiceHandler(f))
 	mux.Handle(maatv1connect.NewAgentServiceHandler(f))
 	mux.Handle(maatv1connect.NewApiKeyServiceHandler(f))
+	mux.Handle(maatv1connect.NewWebhookServiceHandler(f))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	c := NewClient(WithBaseURL(srv.URL), WithAPIKey("test-key"), WithHTTPClient(srv.Client()),

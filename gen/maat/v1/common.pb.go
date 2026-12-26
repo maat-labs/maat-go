@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ContextPlacement 决定动态上下文块在 Prompt 中的注入位置（P2-S3）。
+type ContextPlacement int32
+
+const (
+	ContextPlacement_CONTEXT_PLACEMENT_UNSPECIFIED ContextPlacement = 0
+	// 固定在 SystemPrompt 之后、Summary/Messages 之前，按 key 确定性排序，最大化 KV Prefix Cache 命中率。
+	ContextPlacement_CONTEXT_PLACEMENT_PREFIX ContextPlacement = 1
+	// 仅作用于当前 Run 的动态尾部上下文，追加在 Messages 之后且 Run 结束自动清除，不污染历史与前缀缓存。
+	ContextPlacement_CONTEXT_PLACEMENT_TAIL ContextPlacement = 2
+)
+
+// Enum value maps for ContextPlacement.
+var (
+	ContextPlacement_name = map[int32]string{
+		0: "CONTEXT_PLACEMENT_UNSPECIFIED",
+		1: "CONTEXT_PLACEMENT_PREFIX",
+		2: "CONTEXT_PLACEMENT_TAIL",
+	}
+	ContextPlacement_value = map[string]int32{
+		"CONTEXT_PLACEMENT_UNSPECIFIED": 0,
+		"CONTEXT_PLACEMENT_PREFIX":      1,
+		"CONTEXT_PLACEMENT_TAIL":        2,
+	}
+)
+
+func (x ContextPlacement) Enum() *ContextPlacement {
+	p := new(ContextPlacement)
+	*p = x
+	return p
+}
+
+func (x ContextPlacement) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContextPlacement) Descriptor() protoreflect.EnumDescriptor {
+	return file_maat_v1_common_proto_enumTypes[0].Descriptor()
+}
+
+func (ContextPlacement) Type() protoreflect.EnumType {
+	return &file_maat_v1_common_proto_enumTypes[0]
+}
+
+func (x ContextPlacement) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContextPlacement.Descriptor instead.
+func (ContextPlacement) EnumDescriptor() ([]byte, []int) {
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{0}
+}
+
 // ContentPart 是消息或工具结果中的一段内容。Phase 1 只支持文本与 JSON，不支持图片。
 type ContentPart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -377,6 +429,76 @@ func (x *Usage) GetReasoningTokens() uint64 {
 	return 0
 }
 
+// ContextBlock 是一个带 key 的动态上下文块（P2-S3），不以 user.message 事件落库，不污染对话历史。
+type ContextBlock struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Key       string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Content   string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Placement ContextPlacement       `protobuf:"varint,3,opt,name=placement,proto3,enum=maat.v1.ContextPlacement" json:"placement,omitempty"`
+	// 是否在上下文压缩（Compaction）后保留。未设置时 PREFIX 默认 true、TAIL 默认 false。
+	PinAcrossCompaction *bool `protobuf:"varint,4,opt,name=pin_across_compaction,json=pinAcrossCompaction,proto3,oneof" json:"pin_across_compaction,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ContextBlock) Reset() {
+	*x = ContextBlock{}
+	mi := &file_maat_v1_common_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContextBlock) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContextBlock) ProtoMessage() {}
+
+func (x *ContextBlock) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_common_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContextBlock.ProtoReflect.Descriptor instead.
+func (*ContextBlock) Descriptor() ([]byte, []int) {
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ContextBlock) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ContextBlock) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ContextBlock) GetPlacement() ContextPlacement {
+	if x != nil {
+		return x.Placement
+	}
+	return ContextPlacement_CONTEXT_PLACEMENT_UNSPECIFIED
+}
+
+func (x *ContextBlock) GetPinAcrossCompaction() bool {
+	if x != nil && x.PinAcrossCompaction != nil {
+		return *x.PinAcrossCompaction
+	}
+	return false
+}
+
 var File_maat_v1_common_proto protoreflect.FileDescriptor
 
 const file_maat_v1_common_proto_rawDesc = "" +
@@ -404,7 +526,17 @@ const file_maat_v1_common_proto_rawDesc = "" +
 	"\finput_tokens\x18\x01 \x01(\x04R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x04R\foutputTokens\x12.\n" +
 	"\x13cached_input_tokens\x18\x03 \x01(\x04R\x11cachedInputTokens\x12)\n" +
-	"\x10reasoning_tokens\x18\x04 \x01(\x04R\x0freasoningTokensB\x85\x01\n" +
+	"\x10reasoning_tokens\x18\x04 \x01(\x04R\x0freasoningTokens\"\xc6\x01\n" +
+	"\fContextBlock\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\x127\n" +
+	"\tplacement\x18\x03 \x01(\x0e2\x19.maat.v1.ContextPlacementR\tplacement\x127\n" +
+	"\x15pin_across_compaction\x18\x04 \x01(\bH\x00R\x13pinAcrossCompaction\x88\x01\x01B\x18\n" +
+	"\x16_pin_across_compaction*o\n" +
+	"\x10ContextPlacement\x12!\n" +
+	"\x1dCONTEXT_PLACEMENT_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18CONTEXT_PLACEMENT_PREFIX\x10\x01\x12\x1a\n" +
+	"\x16CONTEXT_PLACEMENT_TAIL\x10\x02B\x85\x01\n" +
 	"\vcom.maat.v1B\vCommonProtoP\x01Z,github.com/bootun/maat-go/gen/maat/v1;maatv1\xa2\x02\x03MXX\xaa\x02\aMaat.V1\xca\x02\aMaat\\V1\xe2\x02\x13Maat\\V1\\GPBMetadata\xea\x02\bMaat::V1b\x06proto3"
 
 var (
@@ -419,26 +551,30 @@ func file_maat_v1_common_proto_rawDescGZIP() []byte {
 	return file_maat_v1_common_proto_rawDescData
 }
 
-var file_maat_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_maat_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_maat_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_maat_v1_common_proto_goTypes = []any{
-	(*ContentPart)(nil),     // 0: maat.v1.ContentPart
-	(*MessageInput)(nil),    // 1: maat.v1.MessageInput
-	(*ErrorInfo)(nil),       // 2: maat.v1.ErrorInfo
-	(*PageRequest)(nil),     // 3: maat.v1.PageRequest
-	(*PageResponse)(nil),    // 4: maat.v1.PageResponse
-	(*Usage)(nil),           // 5: maat.v1.Usage
-	nil,                     // 6: maat.v1.ErrorInfo.MetadataEntry
-	(*structpb.Struct)(nil), // 7: google.protobuf.Struct
+	(ContextPlacement)(0),   // 0: maat.v1.ContextPlacement
+	(*ContentPart)(nil),     // 1: maat.v1.ContentPart
+	(*MessageInput)(nil),    // 2: maat.v1.MessageInput
+	(*ErrorInfo)(nil),       // 3: maat.v1.ErrorInfo
+	(*PageRequest)(nil),     // 4: maat.v1.PageRequest
+	(*PageResponse)(nil),    // 5: maat.v1.PageResponse
+	(*Usage)(nil),           // 6: maat.v1.Usage
+	(*ContextBlock)(nil),    // 7: maat.v1.ContextBlock
+	nil,                     // 8: maat.v1.ErrorInfo.MetadataEntry
+	(*structpb.Struct)(nil), // 9: google.protobuf.Struct
 }
 var file_maat_v1_common_proto_depIdxs = []int32{
-	7, // 0: maat.v1.ContentPart.json:type_name -> google.protobuf.Struct
-	0, // 1: maat.v1.MessageInput.parts:type_name -> maat.v1.ContentPart
-	6, // 2: maat.v1.ErrorInfo.metadata:type_name -> maat.v1.ErrorInfo.MetadataEntry
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	9, // 0: maat.v1.ContentPart.json:type_name -> google.protobuf.Struct
+	1, // 1: maat.v1.MessageInput.parts:type_name -> maat.v1.ContentPart
+	8, // 2: maat.v1.ErrorInfo.metadata:type_name -> maat.v1.ErrorInfo.MetadataEntry
+	0, // 3: maat.v1.ContextBlock.placement:type_name -> maat.v1.ContextPlacement
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_maat_v1_common_proto_init() }
@@ -450,18 +586,20 @@ func file_maat_v1_common_proto_init() {
 		(*ContentPart_Text)(nil),
 		(*ContentPart_Json)(nil),
 	}
+	file_maat_v1_common_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_common_proto_rawDesc), len(file_maat_v1_common_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   7,
+			NumEnums:      1,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_maat_v1_common_proto_goTypes,
 		DependencyIndexes: file_maat_v1_common_proto_depIdxs,
+		EnumInfos:         file_maat_v1_common_proto_enumTypes,
 		MessageInfos:      file_maat_v1_common_proto_msgTypes,
 	}.Build()
 	File_maat_v1_common_proto = out.File

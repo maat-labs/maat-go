@@ -1481,8 +1481,10 @@ type CreateSessionRequest struct {
 	ProjectId      string `protobuf:"bytes,9,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// 首条消息的幂等键。
 	ClientMessageId string `protobuf:"bytes,10,opt,name=client_message_id,json=clientMessageId,proto3" json:"client_message_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 可选：会话初始动态上下文块（P2-S3）：PREFIX 块固定在前缀缓存区，TAIL 块仅作用于首个 Run。
+	ContextBlocks []*ContextBlock `protobuf:"bytes,11,rep,name=context_blocks,json=contextBlocks,proto3" json:"context_blocks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateSessionRequest) Reset() {
@@ -1583,6 +1585,13 @@ func (x *CreateSessionRequest) GetClientMessageId() string {
 		return x.ClientMessageId
 	}
 	return ""
+}
+
+func (x *CreateSessionRequest) GetContextBlocks() []*ContextBlock {
+	if x != nil {
+		return x.ContextBlocks
+	}
+	return nil
 }
 
 type CreateSessionResponse struct {
@@ -1875,8 +1884,10 @@ type SendMessageRequest struct {
 	// 可选：粘性覆盖会话的模型别名。
 	Model string `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
 	// 先中断当前 Run，再投递。
-	Interrupt     bool   `protobuf:"varint,7,opt,name=interrupt,proto3" json:"interrupt,omitempty"`
-	ProjectId     string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Interrupt bool   `protobuf:"varint,7,opt,name=interrupt,proto3" json:"interrupt,omitempty"`
+	ProjectId string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// 可选：随本消息附带的动态上下文块（P2-S3）：PREFIX 块按 key 合并更新，TAIL 块仅作用于本轮 Run。
+	ContextBlocks []*ContextBlock `protobuf:"bytes,9,rep,name=context_blocks,json=contextBlocks,proto3" json:"context_blocks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1965,6 +1976,13 @@ func (x *SendMessageRequest) GetProjectId() string {
 		return x.ProjectId
 	}
 	return ""
+}
+
+func (x *SendMessageRequest) GetContextBlocks() []*ContextBlock {
+	if x != nil {
+		return x.ContextBlocks
+	}
+	return nil
 }
 
 type SendMessageResponse struct {
@@ -3215,6 +3233,138 @@ func (x *AnnotateCheckpointResponse) GetCheckpoint() *Checkpoint {
 	return nil
 }
 
+type UpdateSessionContextRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	SessionId string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// 为空时更新 primary 线程。
+	ThreadId string `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// 按 key 新增或覆盖的上下文块。
+	UpsertBlocks []*ContextBlock `protobuf:"bytes,4,rep,name=upsert_blocks,json=upsertBlocks,proto3" json:"upsert_blocks,omitempty"`
+	// 要移除的上下文块 key。
+	RemoveKeys    []string `protobuf:"bytes,5,rep,name=remove_keys,json=removeKeys,proto3" json:"remove_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionContextRequest) Reset() {
+	*x = UpdateSessionContextRequest{}
+	mi := &file_maat_v1_session_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionContextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionContextRequest) ProtoMessage() {}
+
+func (x *UpdateSessionContextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_session_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionContextRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSessionContextRequest) Descriptor() ([]byte, []int) {
+	return file_maat_v1_session_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *UpdateSessionContextRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *UpdateSessionContextRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *UpdateSessionContextRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *UpdateSessionContextRequest) GetUpsertBlocks() []*ContextBlock {
+	if x != nil {
+		return x.UpsertBlocks
+	}
+	return nil
+}
+
+func (x *UpdateSessionContextRequest) GetRemoveKeys() []string {
+	if x != nil {
+		return x.RemoveKeys
+	}
+	return nil
+}
+
+type UpdateSessionContextResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// 更新后当前生效的上下文块（PREFIX 在前、TAIL 在后，各按 key 排序）。
+	Blocks        []*ContextBlock `protobuf:"bytes,2,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionContextResponse) Reset() {
+	*x = UpdateSessionContextResponse{}
+	mi := &file_maat_v1_session_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionContextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionContextResponse) ProtoMessage() {}
+
+func (x *UpdateSessionContextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_session_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionContextResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSessionContextResponse) Descriptor() ([]byte, []int) {
+	return file_maat_v1_session_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *UpdateSessionContextResponse) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *UpdateSessionContextResponse) GetBlocks() []*ContextBlock {
+	if x != nil {
+		return x.Blocks
+	}
+	return nil
+}
+
 var File_maat_v1_session_proto protoreflect.FileDescriptor
 
 const file_maat_v1_session_proto_rawDesc = "" +
@@ -3333,7 +3483,7 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x05model\x18\t \x01(\tR\x05model\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xeb\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa9\x04\n" +
 	"\x14CreateSessionRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\rR\fagentVersion\x12\x14\n" +
@@ -3346,7 +3496,8 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\t \x01(\tR\tprojectId\x12*\n" +
 	"\x11client_message_id\x18\n" +
-	" \x01(\tR\x0fclientMessageId\x1a;\n" +
+	" \x01(\tR\x0fclientMessageId\x12<\n" +
+	"\x0econtext_blocks\x18\v \x03(\v2\x15.maat.v1.ContextBlockR\rcontextBlocks\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x01\n" +
@@ -3370,7 +3521,7 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\v2\x14.maat.v1.PageRequestR\x04page\"o\n" +
 	"\x14ListSessionsResponse\x12,\n" +
 	"\bsessions\x18\x01 \x03(\v2\x10.maat.v1.SessionR\bsessions\x12)\n" +
-	"\x04page\x18\x02 \x01(\v2\x15.maat.v1.PageResponseR\x04page\"\xaf\x02\n" +
+	"\x04page\x18\x02 \x01(\v2\x15.maat.v1.PageResponseR\x04page\"\xed\x02\n" +
 	"\x12SendMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1b\n" +
@@ -3381,7 +3532,8 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x05model\x18\x06 \x01(\tR\x05model\x12\x1c\n" +
 	"\tinterrupt\x18\a \x01(\bR\tinterrupt\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\b \x01(\tR\tprojectId\"z\n" +
+	"project_id\x18\b \x01(\tR\tprojectId\x12<\n" +
+	"\x0econtext_blocks\x18\t \x03(\v2\x15.maat.v1.ContextBlockR\rcontextBlocks\"z\n" +
 	"\x13SendMessageResponse\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x15\n" +
@@ -3490,7 +3642,19 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x1aAnnotateCheckpointResponse\x123\n" +
 	"\n" +
 	"checkpoint\x18\x01 \x01(\v2\x13.maat.v1.CheckpointR\n" +
-	"checkpoint*\x88\x01\n" +
+	"checkpoint\"\xd5\x01\n" +
+	"\x1bUpdateSessionContextRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x1b\n" +
+	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12:\n" +
+	"\rupsert_blocks\x18\x04 \x03(\v2\x15.maat.v1.ContextBlockR\fupsertBlocks\x12\x1f\n" +
+	"\vremove_keys\x18\x05 \x03(\tR\n" +
+	"removeKeys\"j\n" +
+	"\x1cUpdateSessionContextResponse\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12-\n" +
+	"\x06blocks\x18\x02 \x03(\v2\x15.maat.v1.ContextBlockR\x06blocks*\x88\x01\n" +
 	"\rSessionStatus\x12\x1e\n" +
 	"\x1aSESSION_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SESSION_STATUS_IDLE\x10\x01\x12\x1a\n" +
@@ -3546,7 +3710,7 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x18RUN_TRIGGER_TOOL_RESULTS\x10\x02\x12\x1f\n" +
 	"\x1bRUN_TRIGGER_SUBAGENT_RESULT\x10\x03\x12\x14\n" +
 	"\x10RUN_TRIGGER_FORK\x10\x04\x12\x15\n" +
-	"\x11RUN_TRIGGER_SPAWN\x10\x052\xf6\b\n" +
+	"\x11RUN_TRIGGER_SPAWN\x10\x052\xdb\t\n" +
 	"\x0eSessionService\x12N\n" +
 	"\rCreateSession\x12\x1d.maat.v1.CreateSessionRequest\x1a\x1e.maat.v1.CreateSessionResponse\x12J\n" +
 	"\n" +
@@ -3562,7 +3726,8 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x06GetRun\x12\x16.maat.v1.GetRunRequest\x1a\x17.maat.v1.GetRunResponse\"\x03\x90\x02\x01\x12D\n" +
 	"\bListRuns\x12\x18.maat.v1.ListRunsRequest\x1a\x19.maat.v1.ListRunsResponse\"\x03\x90\x02\x01\x12Y\n" +
 	"\x0fListCheckpoints\x12\x1f.maat.v1.ListCheckpointsRequest\x1a .maat.v1.ListCheckpointsResponse\"\x03\x90\x02\x01\x12]\n" +
-	"\x12AnnotateCheckpoint\x12\".maat.v1.AnnotateCheckpointRequest\x1a#.maat.v1.AnnotateCheckpointResponseB\x86\x01\n" +
+	"\x12AnnotateCheckpoint\x12\".maat.v1.AnnotateCheckpointRequest\x1a#.maat.v1.AnnotateCheckpointResponse\x12c\n" +
+	"\x14UpdateSessionContext\x12$.maat.v1.UpdateSessionContextRequest\x1a%.maat.v1.UpdateSessionContextResponseB\x86\x01\n" +
 	"\vcom.maat.v1B\fSessionProtoP\x01Z,github.com/bootun/maat-go/gen/maat/v1;maatv1\xa2\x02\x03MXX\xaa\x02\aMaat.V1\xca\x02\aMaat\\V1\xe2\x02\x13Maat\\V1\\GPBMetadata\xea\x02\bMaat::V1b\x06proto3"
 
 var (
@@ -3578,161 +3743,170 @@ func file_maat_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_maat_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_maat_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_maat_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_maat_v1_session_proto_goTypes = []any{
-	(SessionStatus)(0),                 // 0: maat.v1.SessionStatus
-	(ThreadStatus)(0),                  // 1: maat.v1.ThreadStatus
-	(RunStatus)(0),                     // 2: maat.v1.RunStatus
-	(StopReason)(0),                    // 3: maat.v1.StopReason
-	(Lifecycle)(0),                     // 4: maat.v1.Lifecycle
-	(Delivery)(0),                      // 5: maat.v1.Delivery
-	(ThreadMode)(0),                    // 6: maat.v1.ThreadMode
-	(CheckpointKind)(0),                // 7: maat.v1.CheckpointKind
-	(InboxKind)(0),                     // 8: maat.v1.InboxKind
-	(RunTrigger)(0),                    // 9: maat.v1.RunTrigger
-	(*Actor)(nil),                      // 10: maat.v1.Actor
-	(*ForkOrigin)(nil),                 // 11: maat.v1.ForkOrigin
-	(*Session)(nil),                    // 12: maat.v1.Session
-	(*Thread)(nil),                     // 13: maat.v1.Thread
-	(*RunError)(nil),                   // 14: maat.v1.RunError
-	(*Run)(nil),                        // 15: maat.v1.Run
-	(*Checkpoint)(nil),                 // 16: maat.v1.Checkpoint
-	(*SessionFilter)(nil),              // 17: maat.v1.SessionFilter
-	(*CreateSessionRequest)(nil),       // 18: maat.v1.CreateSessionRequest
-	(*CreateSessionResponse)(nil),      // 19: maat.v1.CreateSessionResponse
-	(*GetSessionRequest)(nil),          // 20: maat.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),         // 21: maat.v1.GetSessionResponse
-	(*ListSessionsRequest)(nil),        // 22: maat.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),       // 23: maat.v1.ListSessionsResponse
-	(*SendMessageRequest)(nil),         // 24: maat.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),        // 25: maat.v1.SendMessageResponse
-	(*InterruptSessionRequest)(nil),    // 26: maat.v1.InterruptSessionRequest
-	(*InterruptSessionResponse)(nil),   // 27: maat.v1.InterruptSessionResponse
-	(*ForkSessionRequest)(nil),         // 28: maat.v1.ForkSessionRequest
-	(*ForkSessionResponse)(nil),        // 29: maat.v1.ForkSessionResponse
-	(*ArchiveSessionRequest)(nil),      // 30: maat.v1.ArchiveSessionRequest
-	(*ArchiveSessionResponse)(nil),     // 31: maat.v1.ArchiveSessionResponse
-	(*UnarchiveSessionRequest)(nil),    // 32: maat.v1.UnarchiveSessionRequest
-	(*UnarchiveSessionResponse)(nil),   // 33: maat.v1.UnarchiveSessionResponse
-	(*DeleteSessionRequest)(nil),       // 34: maat.v1.DeleteSessionRequest
-	(*DeleteSessionResponse)(nil),      // 35: maat.v1.DeleteSessionResponse
-	(*ListThreadsRequest)(nil),         // 36: maat.v1.ListThreadsRequest
-	(*ListThreadsResponse)(nil),        // 37: maat.v1.ListThreadsResponse
-	(*GetRunRequest)(nil),              // 38: maat.v1.GetRunRequest
-	(*GetRunResponse)(nil),             // 39: maat.v1.GetRunResponse
-	(*ListRunsRequest)(nil),            // 40: maat.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),           // 41: maat.v1.ListRunsResponse
-	(*ListCheckpointsRequest)(nil),     // 42: maat.v1.ListCheckpointsRequest
-	(*ListCheckpointsResponse)(nil),    // 43: maat.v1.ListCheckpointsResponse
-	(*AnnotateCheckpointRequest)(nil),  // 44: maat.v1.AnnotateCheckpointRequest
-	(*AnnotateCheckpointResponse)(nil), // 45: maat.v1.AnnotateCheckpointResponse
-	nil,                                // 46: maat.v1.Session.MetadataEntry
-	nil,                                // 47: maat.v1.SessionFilter.MetadataEntry
-	nil,                                // 48: maat.v1.CreateSessionRequest.MetadataEntry
-	nil,                                // 49: maat.v1.ForkSessionRequest.MetadataEntry
-	(PrincipalKind)(0),                 // 50: maat.v1.PrincipalKind
-	(*Usage)(nil),                      // 51: maat.v1.Usage
-	(*timestamppb.Timestamp)(nil),      // 52: google.protobuf.Timestamp
-	(*ToolDefinition)(nil),             // 53: maat.v1.ToolDefinition
-	(*MessageInput)(nil),               // 54: maat.v1.MessageInput
-	(*PageRequest)(nil),                // 55: maat.v1.PageRequest
-	(*PageResponse)(nil),               // 56: maat.v1.PageResponse
+	(SessionStatus)(0),                   // 0: maat.v1.SessionStatus
+	(ThreadStatus)(0),                    // 1: maat.v1.ThreadStatus
+	(RunStatus)(0),                       // 2: maat.v1.RunStatus
+	(StopReason)(0),                      // 3: maat.v1.StopReason
+	(Lifecycle)(0),                       // 4: maat.v1.Lifecycle
+	(Delivery)(0),                        // 5: maat.v1.Delivery
+	(ThreadMode)(0),                      // 6: maat.v1.ThreadMode
+	(CheckpointKind)(0),                  // 7: maat.v1.CheckpointKind
+	(InboxKind)(0),                       // 8: maat.v1.InboxKind
+	(RunTrigger)(0),                      // 9: maat.v1.RunTrigger
+	(*Actor)(nil),                        // 10: maat.v1.Actor
+	(*ForkOrigin)(nil),                   // 11: maat.v1.ForkOrigin
+	(*Session)(nil),                      // 12: maat.v1.Session
+	(*Thread)(nil),                       // 13: maat.v1.Thread
+	(*RunError)(nil),                     // 14: maat.v1.RunError
+	(*Run)(nil),                          // 15: maat.v1.Run
+	(*Checkpoint)(nil),                   // 16: maat.v1.Checkpoint
+	(*SessionFilter)(nil),                // 17: maat.v1.SessionFilter
+	(*CreateSessionRequest)(nil),         // 18: maat.v1.CreateSessionRequest
+	(*CreateSessionResponse)(nil),        // 19: maat.v1.CreateSessionResponse
+	(*GetSessionRequest)(nil),            // 20: maat.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),           // 21: maat.v1.GetSessionResponse
+	(*ListSessionsRequest)(nil),          // 22: maat.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),         // 23: maat.v1.ListSessionsResponse
+	(*SendMessageRequest)(nil),           // 24: maat.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),          // 25: maat.v1.SendMessageResponse
+	(*InterruptSessionRequest)(nil),      // 26: maat.v1.InterruptSessionRequest
+	(*InterruptSessionResponse)(nil),     // 27: maat.v1.InterruptSessionResponse
+	(*ForkSessionRequest)(nil),           // 28: maat.v1.ForkSessionRequest
+	(*ForkSessionResponse)(nil),          // 29: maat.v1.ForkSessionResponse
+	(*ArchiveSessionRequest)(nil),        // 30: maat.v1.ArchiveSessionRequest
+	(*ArchiveSessionResponse)(nil),       // 31: maat.v1.ArchiveSessionResponse
+	(*UnarchiveSessionRequest)(nil),      // 32: maat.v1.UnarchiveSessionRequest
+	(*UnarchiveSessionResponse)(nil),     // 33: maat.v1.UnarchiveSessionResponse
+	(*DeleteSessionRequest)(nil),         // 34: maat.v1.DeleteSessionRequest
+	(*DeleteSessionResponse)(nil),        // 35: maat.v1.DeleteSessionResponse
+	(*ListThreadsRequest)(nil),           // 36: maat.v1.ListThreadsRequest
+	(*ListThreadsResponse)(nil),          // 37: maat.v1.ListThreadsResponse
+	(*GetRunRequest)(nil),                // 38: maat.v1.GetRunRequest
+	(*GetRunResponse)(nil),               // 39: maat.v1.GetRunResponse
+	(*ListRunsRequest)(nil),              // 40: maat.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),             // 41: maat.v1.ListRunsResponse
+	(*ListCheckpointsRequest)(nil),       // 42: maat.v1.ListCheckpointsRequest
+	(*ListCheckpointsResponse)(nil),      // 43: maat.v1.ListCheckpointsResponse
+	(*AnnotateCheckpointRequest)(nil),    // 44: maat.v1.AnnotateCheckpointRequest
+	(*AnnotateCheckpointResponse)(nil),   // 45: maat.v1.AnnotateCheckpointResponse
+	(*UpdateSessionContextRequest)(nil),  // 46: maat.v1.UpdateSessionContextRequest
+	(*UpdateSessionContextResponse)(nil), // 47: maat.v1.UpdateSessionContextResponse
+	nil,                                  // 48: maat.v1.Session.MetadataEntry
+	nil,                                  // 49: maat.v1.SessionFilter.MetadataEntry
+	nil,                                  // 50: maat.v1.CreateSessionRequest.MetadataEntry
+	nil,                                  // 51: maat.v1.ForkSessionRequest.MetadataEntry
+	(PrincipalKind)(0),                   // 52: maat.v1.PrincipalKind
+	(*Usage)(nil),                        // 53: maat.v1.Usage
+	(*timestamppb.Timestamp)(nil),        // 54: google.protobuf.Timestamp
+	(*ToolDefinition)(nil),               // 55: maat.v1.ToolDefinition
+	(*MessageInput)(nil),                 // 56: maat.v1.MessageInput
+	(*ContextBlock)(nil),                 // 57: maat.v1.ContextBlock
+	(*PageRequest)(nil),                  // 58: maat.v1.PageRequest
+	(*PageResponse)(nil),                 // 59: maat.v1.PageResponse
 }
 var file_maat_v1_session_proto_depIdxs = []int32{
-	50, // 0: maat.v1.Actor.kind:type_name -> maat.v1.PrincipalKind
+	52, // 0: maat.v1.Actor.kind:type_name -> maat.v1.PrincipalKind
 	0,  // 1: maat.v1.Session.status:type_name -> maat.v1.SessionStatus
 	4,  // 2: maat.v1.Session.lifecycle:type_name -> maat.v1.Lifecycle
-	46, // 3: maat.v1.Session.metadata:type_name -> maat.v1.Session.MetadataEntry
+	48, // 3: maat.v1.Session.metadata:type_name -> maat.v1.Session.MetadataEntry
 	11, // 4: maat.v1.Session.forked_from:type_name -> maat.v1.ForkOrigin
 	10, // 5: maat.v1.Session.created_by:type_name -> maat.v1.Actor
-	51, // 6: maat.v1.Session.usage:type_name -> maat.v1.Usage
-	52, // 7: maat.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	52, // 8: maat.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	52, // 9: maat.v1.Session.last_activity_at:type_name -> google.protobuf.Timestamp
-	52, // 10: maat.v1.Session.archived_at:type_name -> google.protobuf.Timestamp
+	53, // 6: maat.v1.Session.usage:type_name -> maat.v1.Usage
+	54, // 7: maat.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	54, // 8: maat.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	54, // 9: maat.v1.Session.last_activity_at:type_name -> google.protobuf.Timestamp
+	54, // 10: maat.v1.Session.archived_at:type_name -> google.protobuf.Timestamp
 	6,  // 11: maat.v1.Thread.mode:type_name -> maat.v1.ThreadMode
 	1,  // 12: maat.v1.Thread.status:type_name -> maat.v1.ThreadStatus
 	3,  // 13: maat.v1.Thread.stop_reason:type_name -> maat.v1.StopReason
-	51, // 14: maat.v1.Thread.usage:type_name -> maat.v1.Usage
-	52, // 15: maat.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
-	52, // 16: maat.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
+	53, // 14: maat.v1.Thread.usage:type_name -> maat.v1.Usage
+	54, // 15: maat.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
+	54, // 16: maat.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
 	9,  // 17: maat.v1.Run.trigger:type_name -> maat.v1.RunTrigger
 	2,  // 18: maat.v1.Run.status:type_name -> maat.v1.RunStatus
 	3,  // 19: maat.v1.Run.stop_reason:type_name -> maat.v1.StopReason
-	51, // 20: maat.v1.Run.usage:type_name -> maat.v1.Usage
+	53, // 20: maat.v1.Run.usage:type_name -> maat.v1.Usage
 	14, // 21: maat.v1.Run.error:type_name -> maat.v1.RunError
-	52, // 22: maat.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	52, // 23: maat.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
+	54, // 22: maat.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	54, // 23: maat.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
 	7,  // 24: maat.v1.Checkpoint.kind:type_name -> maat.v1.CheckpointKind
-	52, // 25: maat.v1.Checkpoint.created_at:type_name -> google.protobuf.Timestamp
+	54, // 25: maat.v1.Checkpoint.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 26: maat.v1.SessionFilter.statuses:type_name -> maat.v1.SessionStatus
-	52, // 27: maat.v1.SessionFilter.created_after:type_name -> google.protobuf.Timestamp
-	52, // 28: maat.v1.SessionFilter.created_before:type_name -> google.protobuf.Timestamp
-	47, // 29: maat.v1.SessionFilter.metadata:type_name -> maat.v1.SessionFilter.MetadataEntry
-	53, // 30: maat.v1.CreateSessionRequest.tools:type_name -> maat.v1.ToolDefinition
-	48, // 31: maat.v1.CreateSessionRequest.metadata:type_name -> maat.v1.CreateSessionRequest.MetadataEntry
-	54, // 32: maat.v1.CreateSessionRequest.initial_message:type_name -> maat.v1.MessageInput
-	12, // 33: maat.v1.CreateSessionResponse.session:type_name -> maat.v1.Session
-	12, // 34: maat.v1.GetSessionResponse.session:type_name -> maat.v1.Session
-	17, // 35: maat.v1.ListSessionsRequest.filter:type_name -> maat.v1.SessionFilter
-	55, // 36: maat.v1.ListSessionsRequest.page:type_name -> maat.v1.PageRequest
-	12, // 37: maat.v1.ListSessionsResponse.sessions:type_name -> maat.v1.Session
-	56, // 38: maat.v1.ListSessionsResponse.page:type_name -> maat.v1.PageResponse
-	54, // 39: maat.v1.SendMessageRequest.message:type_name -> maat.v1.MessageInput
-	53, // 40: maat.v1.SendMessageRequest.tools:type_name -> maat.v1.ToolDefinition
-	5,  // 41: maat.v1.SendMessageResponse.delivery:type_name -> maat.v1.Delivery
-	54, // 42: maat.v1.InterruptSessionRequest.then_message:type_name -> maat.v1.MessageInput
-	54, // 43: maat.v1.ForkSessionRequest.message:type_name -> maat.v1.MessageInput
-	53, // 44: maat.v1.ForkSessionRequest.tools:type_name -> maat.v1.ToolDefinition
-	49, // 45: maat.v1.ForkSessionRequest.metadata:type_name -> maat.v1.ForkSessionRequest.MetadataEntry
-	12, // 46: maat.v1.ForkSessionResponse.session:type_name -> maat.v1.Session
-	12, // 47: maat.v1.ArchiveSessionResponse.session:type_name -> maat.v1.Session
-	12, // 48: maat.v1.UnarchiveSessionResponse.session:type_name -> maat.v1.Session
-	55, // 49: maat.v1.ListThreadsRequest.page:type_name -> maat.v1.PageRequest
-	13, // 50: maat.v1.ListThreadsResponse.threads:type_name -> maat.v1.Thread
-	56, // 51: maat.v1.ListThreadsResponse.page:type_name -> maat.v1.PageResponse
-	15, // 52: maat.v1.GetRunResponse.run:type_name -> maat.v1.Run
-	55, // 53: maat.v1.ListRunsRequest.page:type_name -> maat.v1.PageRequest
-	15, // 54: maat.v1.ListRunsResponse.runs:type_name -> maat.v1.Run
-	56, // 55: maat.v1.ListRunsResponse.page:type_name -> maat.v1.PageResponse
-	7,  // 56: maat.v1.ListCheckpointsRequest.kind:type_name -> maat.v1.CheckpointKind
-	55, // 57: maat.v1.ListCheckpointsRequest.page:type_name -> maat.v1.PageRequest
-	16, // 58: maat.v1.ListCheckpointsResponse.checkpoints:type_name -> maat.v1.Checkpoint
-	56, // 59: maat.v1.ListCheckpointsResponse.page:type_name -> maat.v1.PageResponse
-	16, // 60: maat.v1.AnnotateCheckpointResponse.checkpoint:type_name -> maat.v1.Checkpoint
-	18, // 61: maat.v1.SessionService.CreateSession:input_type -> maat.v1.CreateSessionRequest
-	20, // 62: maat.v1.SessionService.GetSession:input_type -> maat.v1.GetSessionRequest
-	22, // 63: maat.v1.SessionService.ListSessions:input_type -> maat.v1.ListSessionsRequest
-	24, // 64: maat.v1.SessionService.SendMessage:input_type -> maat.v1.SendMessageRequest
-	26, // 65: maat.v1.SessionService.InterruptSession:input_type -> maat.v1.InterruptSessionRequest
-	28, // 66: maat.v1.SessionService.ForkSession:input_type -> maat.v1.ForkSessionRequest
-	30, // 67: maat.v1.SessionService.ArchiveSession:input_type -> maat.v1.ArchiveSessionRequest
-	32, // 68: maat.v1.SessionService.UnarchiveSession:input_type -> maat.v1.UnarchiveSessionRequest
-	34, // 69: maat.v1.SessionService.DeleteSession:input_type -> maat.v1.DeleteSessionRequest
-	36, // 70: maat.v1.SessionService.ListThreads:input_type -> maat.v1.ListThreadsRequest
-	38, // 71: maat.v1.SessionService.GetRun:input_type -> maat.v1.GetRunRequest
-	40, // 72: maat.v1.SessionService.ListRuns:input_type -> maat.v1.ListRunsRequest
-	42, // 73: maat.v1.SessionService.ListCheckpoints:input_type -> maat.v1.ListCheckpointsRequest
-	44, // 74: maat.v1.SessionService.AnnotateCheckpoint:input_type -> maat.v1.AnnotateCheckpointRequest
-	19, // 75: maat.v1.SessionService.CreateSession:output_type -> maat.v1.CreateSessionResponse
-	21, // 76: maat.v1.SessionService.GetSession:output_type -> maat.v1.GetSessionResponse
-	23, // 77: maat.v1.SessionService.ListSessions:output_type -> maat.v1.ListSessionsResponse
-	25, // 78: maat.v1.SessionService.SendMessage:output_type -> maat.v1.SendMessageResponse
-	27, // 79: maat.v1.SessionService.InterruptSession:output_type -> maat.v1.InterruptSessionResponse
-	29, // 80: maat.v1.SessionService.ForkSession:output_type -> maat.v1.ForkSessionResponse
-	31, // 81: maat.v1.SessionService.ArchiveSession:output_type -> maat.v1.ArchiveSessionResponse
-	33, // 82: maat.v1.SessionService.UnarchiveSession:output_type -> maat.v1.UnarchiveSessionResponse
-	35, // 83: maat.v1.SessionService.DeleteSession:output_type -> maat.v1.DeleteSessionResponse
-	37, // 84: maat.v1.SessionService.ListThreads:output_type -> maat.v1.ListThreadsResponse
-	39, // 85: maat.v1.SessionService.GetRun:output_type -> maat.v1.GetRunResponse
-	41, // 86: maat.v1.SessionService.ListRuns:output_type -> maat.v1.ListRunsResponse
-	43, // 87: maat.v1.SessionService.ListCheckpoints:output_type -> maat.v1.ListCheckpointsResponse
-	45, // 88: maat.v1.SessionService.AnnotateCheckpoint:output_type -> maat.v1.AnnotateCheckpointResponse
-	75, // [75:89] is the sub-list for method output_type
-	61, // [61:75] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	54, // 27: maat.v1.SessionFilter.created_after:type_name -> google.protobuf.Timestamp
+	54, // 28: maat.v1.SessionFilter.created_before:type_name -> google.protobuf.Timestamp
+	49, // 29: maat.v1.SessionFilter.metadata:type_name -> maat.v1.SessionFilter.MetadataEntry
+	55, // 30: maat.v1.CreateSessionRequest.tools:type_name -> maat.v1.ToolDefinition
+	50, // 31: maat.v1.CreateSessionRequest.metadata:type_name -> maat.v1.CreateSessionRequest.MetadataEntry
+	56, // 32: maat.v1.CreateSessionRequest.initial_message:type_name -> maat.v1.MessageInput
+	57, // 33: maat.v1.CreateSessionRequest.context_blocks:type_name -> maat.v1.ContextBlock
+	12, // 34: maat.v1.CreateSessionResponse.session:type_name -> maat.v1.Session
+	12, // 35: maat.v1.GetSessionResponse.session:type_name -> maat.v1.Session
+	17, // 36: maat.v1.ListSessionsRequest.filter:type_name -> maat.v1.SessionFilter
+	58, // 37: maat.v1.ListSessionsRequest.page:type_name -> maat.v1.PageRequest
+	12, // 38: maat.v1.ListSessionsResponse.sessions:type_name -> maat.v1.Session
+	59, // 39: maat.v1.ListSessionsResponse.page:type_name -> maat.v1.PageResponse
+	56, // 40: maat.v1.SendMessageRequest.message:type_name -> maat.v1.MessageInput
+	55, // 41: maat.v1.SendMessageRequest.tools:type_name -> maat.v1.ToolDefinition
+	57, // 42: maat.v1.SendMessageRequest.context_blocks:type_name -> maat.v1.ContextBlock
+	5,  // 43: maat.v1.SendMessageResponse.delivery:type_name -> maat.v1.Delivery
+	56, // 44: maat.v1.InterruptSessionRequest.then_message:type_name -> maat.v1.MessageInput
+	56, // 45: maat.v1.ForkSessionRequest.message:type_name -> maat.v1.MessageInput
+	55, // 46: maat.v1.ForkSessionRequest.tools:type_name -> maat.v1.ToolDefinition
+	51, // 47: maat.v1.ForkSessionRequest.metadata:type_name -> maat.v1.ForkSessionRequest.MetadataEntry
+	12, // 48: maat.v1.ForkSessionResponse.session:type_name -> maat.v1.Session
+	12, // 49: maat.v1.ArchiveSessionResponse.session:type_name -> maat.v1.Session
+	12, // 50: maat.v1.UnarchiveSessionResponse.session:type_name -> maat.v1.Session
+	58, // 51: maat.v1.ListThreadsRequest.page:type_name -> maat.v1.PageRequest
+	13, // 52: maat.v1.ListThreadsResponse.threads:type_name -> maat.v1.Thread
+	59, // 53: maat.v1.ListThreadsResponse.page:type_name -> maat.v1.PageResponse
+	15, // 54: maat.v1.GetRunResponse.run:type_name -> maat.v1.Run
+	58, // 55: maat.v1.ListRunsRequest.page:type_name -> maat.v1.PageRequest
+	15, // 56: maat.v1.ListRunsResponse.runs:type_name -> maat.v1.Run
+	59, // 57: maat.v1.ListRunsResponse.page:type_name -> maat.v1.PageResponse
+	7,  // 58: maat.v1.ListCheckpointsRequest.kind:type_name -> maat.v1.CheckpointKind
+	58, // 59: maat.v1.ListCheckpointsRequest.page:type_name -> maat.v1.PageRequest
+	16, // 60: maat.v1.ListCheckpointsResponse.checkpoints:type_name -> maat.v1.Checkpoint
+	59, // 61: maat.v1.ListCheckpointsResponse.page:type_name -> maat.v1.PageResponse
+	16, // 62: maat.v1.AnnotateCheckpointResponse.checkpoint:type_name -> maat.v1.Checkpoint
+	57, // 63: maat.v1.UpdateSessionContextRequest.upsert_blocks:type_name -> maat.v1.ContextBlock
+	57, // 64: maat.v1.UpdateSessionContextResponse.blocks:type_name -> maat.v1.ContextBlock
+	18, // 65: maat.v1.SessionService.CreateSession:input_type -> maat.v1.CreateSessionRequest
+	20, // 66: maat.v1.SessionService.GetSession:input_type -> maat.v1.GetSessionRequest
+	22, // 67: maat.v1.SessionService.ListSessions:input_type -> maat.v1.ListSessionsRequest
+	24, // 68: maat.v1.SessionService.SendMessage:input_type -> maat.v1.SendMessageRequest
+	26, // 69: maat.v1.SessionService.InterruptSession:input_type -> maat.v1.InterruptSessionRequest
+	28, // 70: maat.v1.SessionService.ForkSession:input_type -> maat.v1.ForkSessionRequest
+	30, // 71: maat.v1.SessionService.ArchiveSession:input_type -> maat.v1.ArchiveSessionRequest
+	32, // 72: maat.v1.SessionService.UnarchiveSession:input_type -> maat.v1.UnarchiveSessionRequest
+	34, // 73: maat.v1.SessionService.DeleteSession:input_type -> maat.v1.DeleteSessionRequest
+	36, // 74: maat.v1.SessionService.ListThreads:input_type -> maat.v1.ListThreadsRequest
+	38, // 75: maat.v1.SessionService.GetRun:input_type -> maat.v1.GetRunRequest
+	40, // 76: maat.v1.SessionService.ListRuns:input_type -> maat.v1.ListRunsRequest
+	42, // 77: maat.v1.SessionService.ListCheckpoints:input_type -> maat.v1.ListCheckpointsRequest
+	44, // 78: maat.v1.SessionService.AnnotateCheckpoint:input_type -> maat.v1.AnnotateCheckpointRequest
+	46, // 79: maat.v1.SessionService.UpdateSessionContext:input_type -> maat.v1.UpdateSessionContextRequest
+	19, // 80: maat.v1.SessionService.CreateSession:output_type -> maat.v1.CreateSessionResponse
+	21, // 81: maat.v1.SessionService.GetSession:output_type -> maat.v1.GetSessionResponse
+	23, // 82: maat.v1.SessionService.ListSessions:output_type -> maat.v1.ListSessionsResponse
+	25, // 83: maat.v1.SessionService.SendMessage:output_type -> maat.v1.SendMessageResponse
+	27, // 84: maat.v1.SessionService.InterruptSession:output_type -> maat.v1.InterruptSessionResponse
+	29, // 85: maat.v1.SessionService.ForkSession:output_type -> maat.v1.ForkSessionResponse
+	31, // 86: maat.v1.SessionService.ArchiveSession:output_type -> maat.v1.ArchiveSessionResponse
+	33, // 87: maat.v1.SessionService.UnarchiveSession:output_type -> maat.v1.UnarchiveSessionResponse
+	35, // 88: maat.v1.SessionService.DeleteSession:output_type -> maat.v1.DeleteSessionResponse
+	37, // 89: maat.v1.SessionService.ListThreads:output_type -> maat.v1.ListThreadsResponse
+	39, // 90: maat.v1.SessionService.GetRun:output_type -> maat.v1.GetRunResponse
+	41, // 91: maat.v1.SessionService.ListRuns:output_type -> maat.v1.ListRunsResponse
+	43, // 92: maat.v1.SessionService.ListCheckpoints:output_type -> maat.v1.ListCheckpointsResponse
+	45, // 93: maat.v1.SessionService.AnnotateCheckpoint:output_type -> maat.v1.AnnotateCheckpointResponse
+	47, // 94: maat.v1.SessionService.UpdateSessionContext:output_type -> maat.v1.UpdateSessionContextResponse
+	80, // [80:95] is the sub-list for method output_type
+	65, // [65:80] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_maat_v1_session_proto_init() }
@@ -3749,7 +3923,7 @@ func file_maat_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_session_proto_rawDesc), len(file_maat_v1_session_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -35,6 +35,8 @@ type CreateSessionParams struct {
 	// Tools 是会话可用的调用方工具：声明随会话创建提交给平台，实现由本进程执行
 	// （Run.Stream 默认自动执行，见 Session.Tools）。
 	Tools []Tool
+	// ContextBlocks 可选：会话初始动态上下文块（P2-S3）：PREFIX 块固定在前缀缓存区，TAIL 块仅作用于首个 Run。
+	ContextBlocks []ContextBlock
 }
 
 // Create 创建会话（不带首条消息，会话处于空闲状态），之后用 Session.Send 发送消息。
@@ -50,7 +52,7 @@ func (s *Sessions) Create(ctx context.Context, p CreateSessionParams) (*Session,
 	prj := s.c.projectID(p.ProjectID)
 	req := &maatv1.CreateSessionRequest{
 		ProjectId: prj, AgentId: p.Agent, AgentVersion: p.AgentVersion, Model: p.Model, Title: p.Title, Metadata: p.Metadata,
-		IdempotencyKey: key, Tools: defs,
+		IdempotencyKey: key, Tools: defs, ContextBlocks: contextBlocksToProto(p.ContextBlocks),
 	}
 	var res *maatv1.CreateSessionResponse
 	err = s.c.call(ctx, true, func(ctx context.Context) error {
@@ -251,6 +253,7 @@ type sendOptions struct {
 	tools           []Tool
 	toolsSet        bool
 	interrupt       bool
+	contextBlocks   []ContextBlock
 }
 
 // WithClientMessageID 设置消息的幂等键：重复发送同一 ID 只会投递一次。为空时 SDK 生成一个，
@@ -304,7 +307,7 @@ func (s *Session) SendInput(ctx context.Context, in MessageInput, opts ...SendOp
 	prj := s.projectID()
 	req := &maatv1.SendMessageRequest{
 		ProjectId: prj, SessionId: s.ID, ThreadId: o.threadID, Message: msg, ClientMessageId: o.clientMessageID, Model: o.model,
-		Tools: defs, Interrupt: o.interrupt,
+		Tools: defs, Interrupt: o.interrupt, ContextBlocks: contextBlocksToProto(o.contextBlocks),
 	}
 	var res *maatv1.SendMessageResponse
 	err = s.c.call(ctx, true, func(ctx context.Context) error {

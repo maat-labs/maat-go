@@ -15,6 +15,12 @@ service EventService {
   rpc ListSessionEvents(ListSessionEventsRequest) returns (ListSessionEventsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // StreamProjectEvents 订阅项目级生命周期事件流（P2-S2）：先从 PG project_event_feed 补齐，再接实时流，不含瞬时 delta。
+  rpc StreamProjectEvents(StreamProjectEventsRequest) returns (stream StreamProjectEventsResponse);
+  // ListProjectEvents 分页读取项目级生命周期事件历史（P2-S2）。
+  rpc ListProjectEvents(ListProjectEventsRequest) returns (ListProjectEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Event 是会话级只追加日志中的一条记录（spec §11.2）。
@@ -333,5 +339,47 @@ message ListSessionEventsRequest {
 
 message ListSessionEventsResponse {
   repeated Event events = 1;
+  PageResponse page = 2;
+}
+
+// ProjectEvent 是项目级生命周期事件流中的一条记录（P2-S2）。
+message ProjectEvent {
+  // 项目事件流中的单调递增序号（project_event_feed.id）。
+  uint64 id = 1;
+  string project_id = 2;
+  Event event = 3;
+}
+
+message StreamProjectEventsRequest {
+  string project_id = 1;
+  // 续传位置；为空时从 after_id 开始。
+  string resume_token = 2;
+  // 首次订阅的起点：只返回 id > after_id 的事件。
+  uint64 after_id = 3;
+  // 只推送这些生命周期事件类型；为空表示全部生命周期事件。
+  repeated string types = 4;
+}
+
+message StreamProjectEventsResponse {
+  // 生命周期事件；控制事件（如 stream.heartbeat / stream.reset）时为空。
+  ProjectEvent project_event = 1;
+  // 处理完这条记录后的续传位置。
+  string resume_token = 2;
+  // 控制事件（例如 stream.heartbeat、stream.reset），与 project_event 二选一。
+  Event control_event = 3;
+}
+
+message ListProjectEventsRequest {
+  string project_id = 1;
+  // 返回 id > after_id 的事件；给了 page_token 时以 token 为准。
+  uint64 after_id = 2;
+  // page_size ≤ 500。
+  PageRequest page = 3;
+  // 只返回这些生命周期事件类型；为空表示全部生命周期事件。
+  repeated string types = 4;
+}
+
+message ListProjectEventsResponse {
+  repeated ProjectEvent events = 1;
   PageResponse page = 2;
 }

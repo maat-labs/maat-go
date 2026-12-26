@@ -73,6 +73,9 @@ const (
 	// SessionServiceAnnotateCheckpointProcedure is the fully-qualified name of the SessionService's
 	// AnnotateCheckpoint RPC.
 	SessionServiceAnnotateCheckpointProcedure = "/maat.v1.SessionService/AnnotateCheckpoint"
+	// SessionServiceUpdateSessionContextProcedure is the fully-qualified name of the SessionService's
+	// UpdateSessionContext RPC.
+	SessionServiceUpdateSessionContextProcedure = "/maat.v1.SessionService/UpdateSessionContext"
 )
 
 // SessionServiceClient is a client for the maat.v1.SessionService service.
@@ -94,6 +97,8 @@ type SessionServiceClient interface {
 	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
 	// AnnotateCheckpoint 事后为 checkpoint 标注 executor_state_ref（spec §8.4）。
 	AnnotateCheckpoint(context.Context, *connect.Request[v1.AnnotateCheckpointRequest]) (*connect.Response[v1.AnnotateCheckpointResponse], error)
+	// UpdateSessionContext 增量更新或删除线程的动态上下文块（P2-S3）。
+	UpdateSessionContext(context.Context, *connect.Request[v1.UpdateSessionContextRequest]) (*connect.Response[v1.UpdateSessionContextResponse], error)
 }
 
 // NewSessionServiceClient constructs a client for the maat.v1.SessionService service. By default,
@@ -197,25 +202,32 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("AnnotateCheckpoint")),
 			connect.WithClientOptions(opts...),
 		),
+		updateSessionContext: connect.NewClient[v1.UpdateSessionContextRequest, v1.UpdateSessionContextResponse](
+			httpClient,
+			baseURL+SessionServiceUpdateSessionContextProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("UpdateSessionContext")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // sessionServiceClient implements SessionServiceClient.
 type sessionServiceClient struct {
-	createSession      *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	getSession         *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listSessions       *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	sendMessage        *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	interruptSession   *connect.Client[v1.InterruptSessionRequest, v1.InterruptSessionResponse]
-	forkSession        *connect.Client[v1.ForkSessionRequest, v1.ForkSessionResponse]
-	archiveSession     *connect.Client[v1.ArchiveSessionRequest, v1.ArchiveSessionResponse]
-	unarchiveSession   *connect.Client[v1.UnarchiveSessionRequest, v1.UnarchiveSessionResponse]
-	deleteSession      *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
-	listThreads        *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
-	getRun             *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
-	listRuns           *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
-	listCheckpoints    *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
-	annotateCheckpoint *connect.Client[v1.AnnotateCheckpointRequest, v1.AnnotateCheckpointResponse]
+	createSession        *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	getSession           *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	sendMessage          *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	interruptSession     *connect.Client[v1.InterruptSessionRequest, v1.InterruptSessionResponse]
+	forkSession          *connect.Client[v1.ForkSessionRequest, v1.ForkSessionResponse]
+	archiveSession       *connect.Client[v1.ArchiveSessionRequest, v1.ArchiveSessionResponse]
+	unarchiveSession     *connect.Client[v1.UnarchiveSessionRequest, v1.UnarchiveSessionResponse]
+	deleteSession        *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
+	listThreads          *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
+	getRun               *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
+	listRuns             *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	listCheckpoints      *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
+	annotateCheckpoint   *connect.Client[v1.AnnotateCheckpointRequest, v1.AnnotateCheckpointResponse]
+	updateSessionContext *connect.Client[v1.UpdateSessionContextRequest, v1.UpdateSessionContextResponse]
 }
 
 // CreateSession calls maat.v1.SessionService.CreateSession.
@@ -288,6 +300,11 @@ func (c *sessionServiceClient) AnnotateCheckpoint(ctx context.Context, req *conn
 	return c.annotateCheckpoint.CallUnary(ctx, req)
 }
 
+// UpdateSessionContext calls maat.v1.SessionService.UpdateSessionContext.
+func (c *sessionServiceClient) UpdateSessionContext(ctx context.Context, req *connect.Request[v1.UpdateSessionContextRequest]) (*connect.Response[v1.UpdateSessionContextResponse], error) {
+	return c.updateSessionContext.CallUnary(ctx, req)
+}
+
 // SessionServiceHandler is an implementation of the maat.v1.SessionService service.
 type SessionServiceHandler interface {
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
@@ -307,6 +324,8 @@ type SessionServiceHandler interface {
 	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
 	// AnnotateCheckpoint 事后为 checkpoint 标注 executor_state_ref（spec §8.4）。
 	AnnotateCheckpoint(context.Context, *connect.Request[v1.AnnotateCheckpointRequest]) (*connect.Response[v1.AnnotateCheckpointResponse], error)
+	// UpdateSessionContext 增量更新或删除线程的动态上下文块（P2-S3）。
+	UpdateSessionContext(context.Context, *connect.Request[v1.UpdateSessionContextRequest]) (*connect.Response[v1.UpdateSessionContextResponse], error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -406,6 +425,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("AnnotateCheckpoint")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceUpdateSessionContextHandler := connect.NewUnaryHandler(
+		SessionServiceUpdateSessionContextProcedure,
+		svc.UpdateSessionContext,
+		connect.WithSchema(sessionServiceMethods.ByName("UpdateSessionContext")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/maat.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SessionServiceCreateSessionProcedure:
@@ -436,6 +461,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceListCheckpointsHandler.ServeHTTP(w, r)
 		case SessionServiceAnnotateCheckpointProcedure:
 			sessionServiceAnnotateCheckpointHandler.ServeHTTP(w, r)
+		case SessionServiceUpdateSessionContextProcedure:
+			sessionServiceUpdateSessionContextHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -499,4 +526,8 @@ func (UnimplementedSessionServiceHandler) ListCheckpoints(context.Context, *conn
 
 func (UnimplementedSessionServiceHandler) AnnotateCheckpoint(context.Context, *connect.Request[v1.AnnotateCheckpointRequest]) (*connect.Response[v1.AnnotateCheckpointResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.SessionService.AnnotateCheckpoint is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) UpdateSessionContext(context.Context, *connect.Request[v1.UpdateSessionContextRequest]) (*connect.Response[v1.UpdateSessionContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.SessionService.UpdateSessionContext is not implemented"))
 }

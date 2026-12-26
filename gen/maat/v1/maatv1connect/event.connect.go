@@ -39,6 +39,12 @@ const (
 	// EventServiceListSessionEventsProcedure is the fully-qualified name of the EventService's
 	// ListSessionEvents RPC.
 	EventServiceListSessionEventsProcedure = "/maat.v1.EventService/ListSessionEvents"
+	// EventServiceStreamProjectEventsProcedure is the fully-qualified name of the EventService's
+	// StreamProjectEvents RPC.
+	EventServiceStreamProjectEventsProcedure = "/maat.v1.EventService/StreamProjectEvents"
+	// EventServiceListProjectEventsProcedure is the fully-qualified name of the EventService's
+	// ListProjectEvents RPC.
+	EventServiceListProjectEventsProcedure = "/maat.v1.EventService/ListProjectEvents"
 )
 
 // EventServiceClient is a client for the maat.v1.EventService service.
@@ -47,6 +53,10 @@ type EventServiceClient interface {
 	StreamSessionEvents(context.Context, *connect.Request[v1.StreamSessionEventsRequest]) (*connect.ServerStreamForClient[v1.StreamSessionEventsResponse], error)
 	// ListSessionEvents 分页读取已提交事件（spec §11.6）。
 	ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error)
+	// StreamProjectEvents 订阅项目级生命周期事件流（P2-S2）：先从 PG project_event_feed 补齐，再接实时流，不含瞬时 delta。
+	StreamProjectEvents(context.Context, *connect.Request[v1.StreamProjectEventsRequest]) (*connect.ServerStreamForClient[v1.StreamProjectEventsResponse], error)
+	// ListProjectEvents 分页读取项目级生命周期事件历史（P2-S2）。
+	ListProjectEvents(context.Context, *connect.Request[v1.ListProjectEventsRequest]) (*connect.Response[v1.ListProjectEventsResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the maat.v1.EventService service. By default, it
@@ -73,6 +83,19 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		streamProjectEvents: connect.NewClient[v1.StreamProjectEventsRequest, v1.StreamProjectEventsResponse](
+			httpClient,
+			baseURL+EventServiceStreamProjectEventsProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("StreamProjectEvents")),
+			connect.WithClientOptions(opts...),
+		),
+		listProjectEvents: connect.NewClient[v1.ListProjectEventsRequest, v1.ListProjectEventsResponse](
+			httpClient,
+			baseURL+EventServiceListProjectEventsProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("ListProjectEvents")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -80,6 +103,8 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 type eventServiceClient struct {
 	streamSessionEvents *connect.Client[v1.StreamSessionEventsRequest, v1.StreamSessionEventsResponse]
 	listSessionEvents   *connect.Client[v1.ListSessionEventsRequest, v1.ListSessionEventsResponse]
+	streamProjectEvents *connect.Client[v1.StreamProjectEventsRequest, v1.StreamProjectEventsResponse]
+	listProjectEvents   *connect.Client[v1.ListProjectEventsRequest, v1.ListProjectEventsResponse]
 }
 
 // StreamSessionEvents calls maat.v1.EventService.StreamSessionEvents.
@@ -92,12 +117,26 @@ func (c *eventServiceClient) ListSessionEvents(ctx context.Context, req *connect
 	return c.listSessionEvents.CallUnary(ctx, req)
 }
 
+// StreamProjectEvents calls maat.v1.EventService.StreamProjectEvents.
+func (c *eventServiceClient) StreamProjectEvents(ctx context.Context, req *connect.Request[v1.StreamProjectEventsRequest]) (*connect.ServerStreamForClient[v1.StreamProjectEventsResponse], error) {
+	return c.streamProjectEvents.CallServerStream(ctx, req)
+}
+
+// ListProjectEvents calls maat.v1.EventService.ListProjectEvents.
+func (c *eventServiceClient) ListProjectEvents(ctx context.Context, req *connect.Request[v1.ListProjectEventsRequest]) (*connect.Response[v1.ListProjectEventsResponse], error) {
+	return c.listProjectEvents.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the maat.v1.EventService service.
 type EventServiceHandler interface {
 	// StreamSessionEvents 先补齐 resume token 之后的已提交事件，再接实时流（spec §11.4）。
 	StreamSessionEvents(context.Context, *connect.Request[v1.StreamSessionEventsRequest], *connect.ServerStream[v1.StreamSessionEventsResponse]) error
 	// ListSessionEvents 分页读取已提交事件（spec §11.6）。
 	ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error)
+	// StreamProjectEvents 订阅项目级生命周期事件流（P2-S2）：先从 PG project_event_feed 补齐，再接实时流，不含瞬时 delta。
+	StreamProjectEvents(context.Context, *connect.Request[v1.StreamProjectEventsRequest], *connect.ServerStream[v1.StreamProjectEventsResponse]) error
+	// ListProjectEvents 分页读取项目级生命周期事件历史（P2-S2）。
+	ListProjectEvents(context.Context, *connect.Request[v1.ListProjectEventsRequest]) (*connect.Response[v1.ListProjectEventsResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -120,12 +159,29 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceStreamProjectEventsHandler := connect.NewServerStreamHandler(
+		EventServiceStreamProjectEventsProcedure,
+		svc.StreamProjectEvents,
+		connect.WithSchema(eventServiceMethods.ByName("StreamProjectEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceListProjectEventsHandler := connect.NewUnaryHandler(
+		EventServiceListProjectEventsProcedure,
+		svc.ListProjectEvents,
+		connect.WithSchema(eventServiceMethods.ByName("ListProjectEvents")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/maat.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceStreamSessionEventsProcedure:
 			eventServiceStreamSessionEventsHandler.ServeHTTP(w, r)
 		case EventServiceListSessionEventsProcedure:
 			eventServiceListSessionEventsHandler.ServeHTTP(w, r)
+		case EventServiceStreamProjectEventsProcedure:
+			eventServiceStreamProjectEventsHandler.ServeHTTP(w, r)
+		case EventServiceListProjectEventsProcedure:
+			eventServiceListProjectEventsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -141,4 +197,12 @@ func (UnimplementedEventServiceHandler) StreamSessionEvents(context.Context, *co
 
 func (UnimplementedEventServiceHandler) ListSessionEvents(context.Context, *connect.Request[v1.ListSessionEventsRequest]) (*connect.Response[v1.ListSessionEventsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.EventService.ListSessionEvents is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) StreamProjectEvents(context.Context, *connect.Request[v1.StreamProjectEventsRequest], *connect.ServerStream[v1.StreamProjectEventsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.EventService.StreamProjectEvents is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) ListProjectEvents(context.Context, *connect.Request[v1.ListProjectEventsRequest]) (*connect.Response[v1.ListProjectEventsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.EventService.ListProjectEvents is not implemented"))
 }

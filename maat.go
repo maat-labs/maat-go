@@ -45,6 +45,10 @@ const Version = "0.4.0"
 type Client struct {
 	// Sessions 管理会话。
 	Sessions *Sessions
+	// Events 读取与订阅项目级生命周期事件流（P2-S2）。
+	Events *Events
+	// Webhooks 管理项目级 Durable Outbox Webhook 订阅与投递记录（P2-S2）。
+	Webhooks *Webhooks
 	// Checkpoints 列出与标注 checkpoint（spec §8）。
 	Checkpoints *Checkpoints
 	// Projects 管理组织下的项目（P2-S1）。
@@ -64,6 +68,7 @@ type Client struct {
 	meta         maatv1connect.MetaServiceClient
 	sessions     maatv1connect.SessionServiceClient
 	events       maatv1connect.EventServiceClient
+	webhooks     maatv1connect.WebhookServiceClient
 	tools        maatv1connect.ToolServiceClient
 	blobs        maatv1connect.BlobServiceClient
 	projects     maatv1connect.ProjectServiceClient
@@ -99,6 +104,7 @@ func NewClient(opts ...Option) *Client {
 	c.meta = maatv1connect.NewMetaServiceClient(cfg.httpClient, base, ic)
 	c.sessions = maatv1connect.NewSessionServiceClient(cfg.httpClient, base, ic)
 	c.events = maatv1connect.NewEventServiceClient(cfg.httpClient, base, ic)
+	c.webhooks = maatv1connect.NewWebhookServiceClient(cfg.httpClient, base, ic)
 	c.tools = maatv1connect.NewToolServiceClient(cfg.httpClient, base, ic)
 	c.blobs = maatv1connect.NewBlobServiceClient(cfg.httpClient, base, ic)
 	c.projects = maatv1connect.NewProjectServiceClient(cfg.httpClient, base, ic)
@@ -113,6 +119,8 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) bindFacades() {
 	c.Sessions = &Sessions{c: c}
+	c.Events = &Events{c: c}
+	c.Webhooks = &Webhooks{c: c}
 	c.Checkpoints = &Checkpoints{c: c}
 	c.Projects = &Projects{c: c}
 	c.Credentials = &Credentials{c: c}

@@ -48,3 +48,21 @@ message Usage {
   uint64 cached_input_tokens = 3;
   uint64 reasoning_tokens = 4;
 }
+
+// ContextPlacement 决定动态上下文块在 Prompt 中的注入位置（P2-S3）。
+enum ContextPlacement {
+  CONTEXT_PLACEMENT_UNSPECIFIED = 0;
+  // 固定在 SystemPrompt 之后、Summary/Messages 之前，按 key 确定性排序，最大化 KV Prefix Cache 命中率。
+  CONTEXT_PLACEMENT_PREFIX = 1;
+  // 仅作用于当前 Run 的动态尾部上下文，追加在 Messages 之后且 Run 结束自动清除，不污染历史与前缀缓存。
+  CONTEXT_PLACEMENT_TAIL = 2;
+}
+
+// ContextBlock 是一个带 key 的动态上下文块（P2-S3），不以 user.message 事件落库，不污染对话历史。
+message ContextBlock {
+  string key = 1;
+  string content = 2;
+  ContextPlacement placement = 3;
+  // 是否在上下文压缩（Compaction）后保留。未设置时 PREFIX 默认 true、TAIL 默认 false。
+  optional bool pin_across_compaction = 4;
+}
