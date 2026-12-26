@@ -74,13 +74,79 @@ func (ContextPlacement) EnumDescriptor() ([]byte, []int) {
 	return file_maat_v1_common_proto_rawDescGZIP(), []int{0}
 }
 
-// ContentPart 是消息或工具结果中的一段内容。Phase 1 只支持文本与 JSON，不支持图片。
+// BlobPart 引用已通过 BlobService.PutBlob 上传到项目存储的二进制附件（如图片、PDF、文本），
+// Temporal workflow 与事件流只携带轻量的 blob_ref，不内联大体积二进制数据（P2-S5）。
+type BlobPart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 内容寻址引用（sha256:<hex>）。
+	BlobRef string `protobuf:"bytes,1,opt,name=blob_ref,json=blobRef,proto3" json:"blob_ref,omitempty"`
+	// MIME 类型，例如 "image/png"、"application/pdf"、"text/plain"。
+	MediaType string `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	// 可选原始文件名。
+	Filename      string `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlobPart) Reset() {
+	*x = BlobPart{}
+	mi := &file_maat_v1_common_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlobPart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlobPart) ProtoMessage() {}
+
+func (x *BlobPart) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_common_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlobPart.ProtoReflect.Descriptor instead.
+func (*BlobPart) Descriptor() ([]byte, []int) {
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *BlobPart) GetBlobRef() string {
+	if x != nil {
+		return x.BlobRef
+	}
+	return ""
+}
+
+func (x *BlobPart) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *BlobPart) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+// ContentPart 是消息或工具结果中的一段内容：支持文本、结构化 JSON 与多模态 Blob 引用。
 type ContentPart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Part:
 	//
 	//	*ContentPart_Text
 	//	*ContentPart_Json
+	//	*ContentPart_Blob
 	Part          isContentPart_Part `protobuf_oneof:"part"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -88,7 +154,7 @@ type ContentPart struct {
 
 func (x *ContentPart) Reset() {
 	*x = ContentPart{}
-	mi := &file_maat_v1_common_proto_msgTypes[0]
+	mi := &file_maat_v1_common_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -100,7 +166,7 @@ func (x *ContentPart) String() string {
 func (*ContentPart) ProtoMessage() {}
 
 func (x *ContentPart) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[0]
+	mi := &file_maat_v1_common_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -113,7 +179,7 @@ func (x *ContentPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContentPart.ProtoReflect.Descriptor instead.
 func (*ContentPart) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{0}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ContentPart) GetPart() isContentPart_Part {
@@ -141,6 +207,15 @@ func (x *ContentPart) GetJson() *structpb.Struct {
 	return nil
 }
 
+func (x *ContentPart) GetBlob() *BlobPart {
+	if x != nil {
+		if x, ok := x.Part.(*ContentPart_Blob); ok {
+			return x.Blob
+		}
+	}
+	return nil
+}
+
 type isContentPart_Part interface {
 	isContentPart_Part()
 }
@@ -155,9 +230,16 @@ type ContentPart_Json struct {
 	Json *structpb.Struct `protobuf:"bytes,2,opt,name=json,proto3,oneof"`
 }
 
+type ContentPart_Blob struct {
+	// 多模态/二进制 Blob 引用（P2-S5）。
+	Blob *BlobPart `protobuf:"bytes,3,opt,name=blob,proto3,oneof"`
+}
+
 func (*ContentPart_Text) isContentPart_Part() {}
 
 func (*ContentPart_Json) isContentPart_Part() {}
+
+func (*ContentPart_Blob) isContentPart_Part() {}
 
 // MessageInput 是调用方发送给 Agent 的一条消息。
 type MessageInput struct {
@@ -169,7 +251,7 @@ type MessageInput struct {
 
 func (x *MessageInput) Reset() {
 	*x = MessageInput{}
-	mi := &file_maat_v1_common_proto_msgTypes[1]
+	mi := &file_maat_v1_common_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -181,7 +263,7 @@ func (x *MessageInput) String() string {
 func (*MessageInput) ProtoMessage() {}
 
 func (x *MessageInput) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[1]
+	mi := &file_maat_v1_common_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -194,7 +276,7 @@ func (x *MessageInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageInput.ProtoReflect.Descriptor instead.
 func (*MessageInput) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{1}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *MessageInput) GetParts() []*ContentPart {
@@ -217,7 +299,7 @@ type ErrorInfo struct {
 
 func (x *ErrorInfo) Reset() {
 	*x = ErrorInfo{}
-	mi := &file_maat_v1_common_proto_msgTypes[2]
+	mi := &file_maat_v1_common_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -229,7 +311,7 @@ func (x *ErrorInfo) String() string {
 func (*ErrorInfo) ProtoMessage() {}
 
 func (x *ErrorInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[2]
+	mi := &file_maat_v1_common_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -242,7 +324,7 @@ func (x *ErrorInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorInfo.ProtoReflect.Descriptor instead.
 func (*ErrorInfo) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{2}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ErrorInfo) GetReason() string {
@@ -272,7 +354,7 @@ type PageRequest struct {
 
 func (x *PageRequest) Reset() {
 	*x = PageRequest{}
-	mi := &file_maat_v1_common_proto_msgTypes[3]
+	mi := &file_maat_v1_common_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -284,7 +366,7 @@ func (x *PageRequest) String() string {
 func (*PageRequest) ProtoMessage() {}
 
 func (x *PageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[3]
+	mi := &file_maat_v1_common_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -297,7 +379,7 @@ func (x *PageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageRequest.ProtoReflect.Descriptor instead.
 func (*PageRequest) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{3}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PageRequest) GetPageSize() uint32 {
@@ -325,7 +407,7 @@ type PageResponse struct {
 
 func (x *PageResponse) Reset() {
 	*x = PageResponse{}
-	mi := &file_maat_v1_common_proto_msgTypes[4]
+	mi := &file_maat_v1_common_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +419,7 @@ func (x *PageResponse) String() string {
 func (*PageResponse) ProtoMessage() {}
 
 func (x *PageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[4]
+	mi := &file_maat_v1_common_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +432,7 @@ func (x *PageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageResponse.ProtoReflect.Descriptor instead.
 func (*PageResponse) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{4}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PageResponse) GetNextPageToken() string {
@@ -373,7 +455,7 @@ type Usage struct {
 
 func (x *Usage) Reset() {
 	*x = Usage{}
-	mi := &file_maat_v1_common_proto_msgTypes[5]
+	mi := &file_maat_v1_common_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +467,7 @@ func (x *Usage) String() string {
 func (*Usage) ProtoMessage() {}
 
 func (x *Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[5]
+	mi := &file_maat_v1_common_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -398,7 +480,7 @@ func (x *Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Usage.ProtoReflect.Descriptor instead.
 func (*Usage) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{5}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Usage) GetInputTokens() uint64 {
@@ -443,7 +525,7 @@ type ContextBlock struct {
 
 func (x *ContextBlock) Reset() {
 	*x = ContextBlock{}
-	mi := &file_maat_v1_common_proto_msgTypes[6]
+	mi := &file_maat_v1_common_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +537,7 @@ func (x *ContextBlock) String() string {
 func (*ContextBlock) ProtoMessage() {}
 
 func (x *ContextBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_common_proto_msgTypes[6]
+	mi := &file_maat_v1_common_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +550,7 @@ func (x *ContextBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextBlock.ProtoReflect.Descriptor instead.
 func (*ContextBlock) Descriptor() ([]byte, []int) {
-	return file_maat_v1_common_proto_rawDescGZIP(), []int{6}
+	return file_maat_v1_common_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ContextBlock) GetKey() string {
@@ -503,10 +585,16 @@ var File_maat_v1_common_proto protoreflect.FileDescriptor
 
 const file_maat_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x14maat/v1/common.proto\x12\amaat.v1\x1a\x1cgoogle/protobuf/struct.proto\"Z\n" +
+	"\x14maat/v1/common.proto\x12\amaat.v1\x1a\x1cgoogle/protobuf/struct.proto\"`\n" +
+	"\bBlobPart\x12\x19\n" +
+	"\bblob_ref\x18\x01 \x01(\tR\ablobRef\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x02 \x01(\tR\tmediaType\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\"\x83\x01\n" +
 	"\vContentPart\x12\x14\n" +
 	"\x04text\x18\x01 \x01(\tH\x00R\x04text\x12-\n" +
-	"\x04json\x18\x02 \x01(\v2\x17.google.protobuf.StructH\x00R\x04jsonB\x06\n" +
+	"\x04json\x18\x02 \x01(\v2\x17.google.protobuf.StructH\x00R\x04json\x12'\n" +
+	"\x04blob\x18\x03 \x01(\v2\x11.maat.v1.BlobPartH\x00R\x04blobB\x06\n" +
 	"\x04part\":\n" +
 	"\fMessageInput\x12*\n" +
 	"\x05parts\x18\x01 \x03(\v2\x14.maat.v1.ContentPartR\x05parts\"\x9e\x01\n" +
@@ -552,29 +640,31 @@ func file_maat_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_maat_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_maat_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_maat_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_maat_v1_common_proto_goTypes = []any{
 	(ContextPlacement)(0),   // 0: maat.v1.ContextPlacement
-	(*ContentPart)(nil),     // 1: maat.v1.ContentPart
-	(*MessageInput)(nil),    // 2: maat.v1.MessageInput
-	(*ErrorInfo)(nil),       // 3: maat.v1.ErrorInfo
-	(*PageRequest)(nil),     // 4: maat.v1.PageRequest
-	(*PageResponse)(nil),    // 5: maat.v1.PageResponse
-	(*Usage)(nil),           // 6: maat.v1.Usage
-	(*ContextBlock)(nil),    // 7: maat.v1.ContextBlock
-	nil,                     // 8: maat.v1.ErrorInfo.MetadataEntry
-	(*structpb.Struct)(nil), // 9: google.protobuf.Struct
+	(*BlobPart)(nil),        // 1: maat.v1.BlobPart
+	(*ContentPart)(nil),     // 2: maat.v1.ContentPart
+	(*MessageInput)(nil),    // 3: maat.v1.MessageInput
+	(*ErrorInfo)(nil),       // 4: maat.v1.ErrorInfo
+	(*PageRequest)(nil),     // 5: maat.v1.PageRequest
+	(*PageResponse)(nil),    // 6: maat.v1.PageResponse
+	(*Usage)(nil),           // 7: maat.v1.Usage
+	(*ContextBlock)(nil),    // 8: maat.v1.ContextBlock
+	nil,                     // 9: maat.v1.ErrorInfo.MetadataEntry
+	(*structpb.Struct)(nil), // 10: google.protobuf.Struct
 }
 var file_maat_v1_common_proto_depIdxs = []int32{
-	9, // 0: maat.v1.ContentPart.json:type_name -> google.protobuf.Struct
-	1, // 1: maat.v1.MessageInput.parts:type_name -> maat.v1.ContentPart
-	8, // 2: maat.v1.ErrorInfo.metadata:type_name -> maat.v1.ErrorInfo.MetadataEntry
-	0, // 3: maat.v1.ContextBlock.placement:type_name -> maat.v1.ContextPlacement
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	10, // 0: maat.v1.ContentPart.json:type_name -> google.protobuf.Struct
+	1,  // 1: maat.v1.ContentPart.blob:type_name -> maat.v1.BlobPart
+	2,  // 2: maat.v1.MessageInput.parts:type_name -> maat.v1.ContentPart
+	9,  // 3: maat.v1.ErrorInfo.metadata:type_name -> maat.v1.ErrorInfo.MetadataEntry
+	0,  // 4: maat.v1.ContextBlock.placement:type_name -> maat.v1.ContextPlacement
+	5,  // [5:5] is the sub-list for method output_type
+	5,  // [5:5] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_maat_v1_common_proto_init() }
@@ -582,18 +672,19 @@ func file_maat_v1_common_proto_init() {
 	if File_maat_v1_common_proto != nil {
 		return
 	}
-	file_maat_v1_common_proto_msgTypes[0].OneofWrappers = []any{
+	file_maat_v1_common_proto_msgTypes[1].OneofWrappers = []any{
 		(*ContentPart_Text)(nil),
 		(*ContentPart_Json)(nil),
+		(*ContentPart_Blob)(nil),
 	}
-	file_maat_v1_common_proto_msgTypes[6].OneofWrappers = []any{}
+	file_maat_v1_common_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_common_proto_rawDesc), len(file_maat_v1_common_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

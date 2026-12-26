@@ -95,6 +95,13 @@ message Credential {
   google.protobuf.Timestamp updated_at = 10;
 }
 
+// ModelProtocol 指定上游 LLM 的线协议（P2-S5）。
+enum ModelProtocol {
+  MODEL_PROTOCOL_UNSPECIFIED = 0;
+  MODEL_PROTOCOL_OPENAI_CHAT = 1;
+  MODEL_PROTOCOL_ANTHROPIC_MESSAGES = 2;
+}
+
 // ModelAlias 是项目内唯一的模型别名（spec §4.2）。
 message ModelAlias {
   string id = 1;
@@ -110,6 +117,8 @@ message ModelAlias {
   uint32 max_output_tokens = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // 上游协议；未设置时默认 MODEL_PROTOCOL_OPENAI_CHAT（P2-S5）。
+  ModelProtocol protocol = 13;
 }
 
 // Model 是 SDK 可见的模型信息。
@@ -119,6 +128,7 @@ message Model {
   Capabilities capabilities = 3;
   uint32 context_window = 4;
   uint32 max_output_tokens = 5;
+  ModelProtocol protocol = 6;
 }
 
 message ListModelsRequest {
@@ -230,7 +240,7 @@ message UpdateModelAliasRequest {
   // 必须带 id。
   ModelAlias model_alias = 2;
   // 要更新的字段，如 display_name、credential_id、upstream_model、capabilities、params、
-  // context_window、max_output_tokens。alias 本身不可修改。
+  // context_window、max_output_tokens、protocol。alias 本身不可修改。
   google.protobuf.FieldMask update_mask = 3;
 }
 

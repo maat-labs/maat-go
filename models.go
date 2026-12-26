@@ -107,6 +107,33 @@ func capabilitiesOf(c *maatv1.Capabilities) Capabilities {
 	}
 }
 
+// ModelProtocol 指定上游 LLM 的线协议（P2-S5）。
+type ModelProtocol string
+
+// 支持的上游线协议。
+const (
+	ProtocolOpenAIChat        ModelProtocol = "openai_chat"
+	ProtocolAnthropicMessages ModelProtocol = "anthropic_messages"
+)
+
+var modelProtocolToProto = map[ModelProtocol]maatv1.ModelProtocol{
+	"":                        maatv1.ModelProtocol_MODEL_PROTOCOL_UNSPECIFIED,
+	ProtocolOpenAIChat:        maatv1.ModelProtocol_MODEL_PROTOCOL_OPENAI_CHAT,
+	ProtocolAnthropicMessages: maatv1.ModelProtocol_MODEL_PROTOCOL_ANTHROPIC_MESSAGES,
+}
+
+func protocolToProto(p ModelProtocol) (maatv1.ModelProtocol, error) {
+	v, ok := modelProtocolToProto[p]
+	if !ok {
+		return maatv1.ModelProtocol_MODEL_PROTOCOL_UNSPECIFIED, fmt.Errorf("maat: unknown model protocol %q", p)
+	}
+	return v, nil
+}
+
+func protocolOf(p maatv1.ModelProtocol) ModelProtocol {
+	return enumOf[ModelProtocol](p, "MODEL_PROTOCOL_")
+}
+
 // ModelAlias 是项目内唯一的模型别名配置。
 type ModelAlias struct {
 	ID              string
@@ -115,6 +142,7 @@ type ModelAlias struct {
 	DisplayName     string
 	CredentialID    string
 	UpstreamModel   string
+	Protocol        ModelProtocol
 	Capabilities    Capabilities
 	Params          ModelParams
 	ContextWindow   uint32
@@ -126,7 +154,7 @@ type ModelAlias struct {
 func modelAliasOf(p *maatv1.ModelAlias) *ModelAlias {
 	return &ModelAlias{
 		ID: p.GetId(), ProjectID: p.GetProjectId(), Alias: p.GetAlias(), DisplayName: p.GetDisplayName(),
-		CredentialID: p.GetCredentialId(), UpstreamModel: p.GetUpstreamModel(),
+		CredentialID: p.GetCredentialId(), UpstreamModel: p.GetUpstreamModel(), Protocol: protocolOf(p.GetProtocol()),
 		Capabilities: capabilitiesOf(p.GetCapabilities()), Params: modelParamsOf(p.GetParams()),
 		ContextWindow: p.GetContextWindow(), MaxOutputTokens: p.GetMaxOutputTokens(),
 		CreatedAt: p.GetCreatedAt().AsTime(), UpdatedAt: p.GetUpdatedAt().AsTime(),
@@ -137,6 +165,7 @@ func modelAliasOf(p *maatv1.ModelAlias) *ModelAlias {
 type Model struct {
 	Alias           string
 	DisplayName     string
+	Protocol        ModelProtocol
 	Capabilities    Capabilities
 	ContextWindow   uint32
 	MaxOutputTokens uint32
@@ -150,6 +179,7 @@ type CreateModelAliasParams struct {
 	DisplayName     string
 	CredentialID    string
 	UpstreamModel   string
+	Protocol        ModelProtocol
 	Capabilities    Capabilities
 	Params          ModelParams
 	ContextWindow   uint32
@@ -162,11 +192,15 @@ func (ms *Models) Create(ctx context.Context, p CreateModelAliasParams) (*ModelA
 	if err != nil {
 		return nil, err
 	}
+	protoVal, err := protocolToProto(p.Protocol)
+	if err != nil {
+		return nil, err
+	}
 	req := &maatv1.CreateModelAliasRequest{
 		ProjectId: ms.c.projectID(p.ProjectID),
 		ModelAlias: &maatv1.ModelAlias{
 			Alias: p.Alias, DisplayName: p.DisplayName, CredentialId: p.CredentialID,
-			UpstreamModel: p.UpstreamModel, Capabilities: capabilitiesToProto(p.Capabilities),
+			UpstreamModel: p.UpstreamModel, Protocol: protoVal, Capabilities: capabilitiesToProto(p.Capabilities),
 			Params: params, ContextWindow: p.ContextWindow, MaxOutputTokens: p.MaxOutputTokens,
 		},
 	}
@@ -252,6 +286,7 @@ type UpdateModelAliasParams struct {
 	DisplayName     *string
 	CredentialID    *string
 	UpstreamModel   *string
+	Protocol        *ModelProtocol
 	Capabilities    *Capabilities
 	Params          *ModelParams
 	ContextWindow   *uint32
@@ -273,6 +308,14 @@ func (ms *Models) Update(ctx context.Context, p UpdateModelAliasParams) (*ModelA
 	if p.UpstreamModel != nil {
 		ma.UpstreamModel = *p.UpstreamModel
 		paths = append(paths, "upstream_model")
+	}
+	if p.Protocol != nil {
+		protoVal, err := protocolToProto(*p.Protocol)
+		if err != nil {
+			return nil, err
+		}
+		ma.Protocol = protoVal
+		paths = append(paths, "protocol")
 	}
 	if p.Capabilities != nil {
 		ma.Capabilities = capabilitiesToProto(*p.Capabilities)
@@ -352,6 +395,7 @@ func (ms *Models) ListAvailable(ctx context.Context, p ListModelsParams) iter.Se
 			for _, m := range res.GetModels() {
 				if !yield(&Model{
 					Alias: m.GetAlias(), DisplayName: m.GetDisplayName(),
+					Protocol:      protocolOf(m.GetProtocol()),
 					Capabilities:  capabilitiesOf(m.GetCapabilities()),
 					ContextWindow: m.GetContextWindow(), MaxOutputTokens: m.GetMaxOutputTokens(),
 				}, nil) {

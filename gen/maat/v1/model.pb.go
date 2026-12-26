@@ -127,6 +127,56 @@ func (CredentialStatus) EnumDescriptor() ([]byte, []int) {
 	return file_maat_v1_model_proto_rawDescGZIP(), []int{1}
 }
 
+// ModelProtocol 指定上游 LLM 的线协议（P2-S5）。
+type ModelProtocol int32
+
+const (
+	ModelProtocol_MODEL_PROTOCOL_UNSPECIFIED        ModelProtocol = 0
+	ModelProtocol_MODEL_PROTOCOL_OPENAI_CHAT        ModelProtocol = 1
+	ModelProtocol_MODEL_PROTOCOL_ANTHROPIC_MESSAGES ModelProtocol = 2
+)
+
+// Enum value maps for ModelProtocol.
+var (
+	ModelProtocol_name = map[int32]string{
+		0: "MODEL_PROTOCOL_UNSPECIFIED",
+		1: "MODEL_PROTOCOL_OPENAI_CHAT",
+		2: "MODEL_PROTOCOL_ANTHROPIC_MESSAGES",
+	}
+	ModelProtocol_value = map[string]int32{
+		"MODEL_PROTOCOL_UNSPECIFIED":        0,
+		"MODEL_PROTOCOL_OPENAI_CHAT":        1,
+		"MODEL_PROTOCOL_ANTHROPIC_MESSAGES": 2,
+	}
+)
+
+func (x ModelProtocol) Enum() *ModelProtocol {
+	p := new(ModelProtocol)
+	*p = x
+	return p
+}
+
+func (x ModelProtocol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ModelProtocol) Descriptor() protoreflect.EnumDescriptor {
+	return file_maat_v1_model_proto_enumTypes[2].Descriptor()
+}
+
+func (ModelProtocol) Type() protoreflect.EnumType {
+	return &file_maat_v1_model_proto_enumTypes[2]
+}
+
+func (x ModelProtocol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ModelProtocol.Descriptor instead.
+func (ModelProtocol) EnumDescriptor() ([]byte, []int) {
+	return file_maat_v1_model_proto_rawDescGZIP(), []int{2}
+}
+
 // Capabilities 是上游模型的能力标记，决定 Harness 如何组装请求与解析输出（spec §10.3）。
 type Capabilities struct {
 	state                  protoimpl.MessageState `protogen:"open.v1"`
@@ -419,8 +469,10 @@ type ModelAlias struct {
 	MaxOutputTokens uint32                 `protobuf:"varint,10,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
 	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 上游协议；未设置时默认 MODEL_PROTOCOL_OPENAI_CHAT（P2-S5）。
+	Protocol      ModelProtocol `protobuf:"varint,13,opt,name=protocol,proto3,enum=maat.v1.ModelProtocol" json:"protocol,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ModelAlias) Reset() {
@@ -537,6 +589,13 @@ func (x *ModelAlias) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ModelAlias) GetProtocol() ModelProtocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return ModelProtocol_MODEL_PROTOCOL_UNSPECIFIED
+}
+
 // Model 是 SDK 可见的模型信息。
 type Model struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -545,6 +604,7 @@ type Model struct {
 	Capabilities    *Capabilities          `protobuf:"bytes,3,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
 	ContextWindow   uint32                 `protobuf:"varint,4,opt,name=context_window,json=contextWindow,proto3" json:"context_window,omitempty"`
 	MaxOutputTokens uint32                 `protobuf:"varint,5,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	Protocol        ModelProtocol          `protobuf:"varint,6,opt,name=protocol,proto3,enum=maat.v1.ModelProtocol" json:"protocol,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -612,6 +672,13 @@ func (x *Model) GetMaxOutputTokens() uint32 {
 		return x.MaxOutputTokens
 	}
 	return 0
+}
+
+func (x *Model) GetProtocol() ModelProtocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return ModelProtocol_MODEL_PROTOCOL_UNSPECIFIED
 }
 
 type ListModelsRequest struct {
@@ -1606,7 +1673,7 @@ type UpdateModelAliasRequest struct {
 	// 必须带 id。
 	ModelAlias *ModelAlias `protobuf:"bytes,2,opt,name=model_alias,json=modelAlias,proto3" json:"model_alias,omitempty"`
 	// 要更新的字段，如 display_name、credential_id、upstream_model、capabilities、params、
-	// context_window、max_output_tokens。alias 本身不可修改。
+	// context_window、max_output_tokens、protocol。alias 本身不可修改。
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,3,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2032,7 +2099,7 @@ const file_maat_v1_model_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xf2\x03\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa6\x04\n" +
 	"\n" +
 	"ModelAlias\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -2050,13 +2117,15 @@ const file_maat_v1_model_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xce\x01\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x122\n" +
+	"\bprotocol\x18\r \x01(\x0e2\x16.maat.v1.ModelProtocolR\bprotocol\"\x82\x02\n" +
 	"\x05Model\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x129\n" +
 	"\fcapabilities\x18\x03 \x01(\v2\x15.maat.v1.CapabilitiesR\fcapabilities\x12%\n" +
 	"\x0econtext_window\x18\x04 \x01(\rR\rcontextWindow\x12*\n" +
-	"\x11max_output_tokens\x18\x05 \x01(\rR\x0fmaxOutputTokens\"\\\n" +
+	"\x11max_output_tokens\x18\x05 \x01(\rR\x0fmaxOutputTokens\x122\n" +
+	"\bprotocol\x18\x06 \x01(\x0e2\x16.maat.v1.ModelProtocolR\bprotocol\"\\\n" +
 	"\x11ListModelsRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12(\n" +
@@ -2181,7 +2250,11 @@ const file_maat_v1_model_proto_rawDesc = "" +
 	"\x10CredentialStatus\x12!\n" +
 	"\x1dCREDENTIAL_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CREDENTIAL_STATUS_ACTIVE\x10\x01\x12\x1e\n" +
-	"\x1aCREDENTIAL_STATUS_DISABLED\x10\x022Z\n" +
+	"\x1aCREDENTIAL_STATUS_DISABLED\x10\x02*v\n" +
+	"\rModelProtocol\x12\x1e\n" +
+	"\x1aMODEL_PROTOCOL_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aMODEL_PROTOCOL_OPENAI_CHAT\x10\x01\x12%\n" +
+	"!MODEL_PROTOCOL_ANTHROPIC_MESSAGES\x10\x022Z\n" +
 	"\fModelService\x12J\n" +
 	"\n" +
 	"ListModels\x12\x1a.maat.v1.ListModelsRequest\x1a\x1b.maat.v1.ListModelsResponse\"\x03\x90\x02\x012\x83\x05\n" +
@@ -2214,115 +2287,118 @@ func file_maat_v1_model_proto_rawDescGZIP() []byte {
 	return file_maat_v1_model_proto_rawDescData
 }
 
-var file_maat_v1_model_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_maat_v1_model_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_maat_v1_model_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_maat_v1_model_proto_goTypes = []any{
 	(ReasoningEffort)(0),                // 0: maat.v1.ReasoningEffort
 	(CredentialStatus)(0),               // 1: maat.v1.CredentialStatus
-	(*Capabilities)(nil),                // 2: maat.v1.Capabilities
-	(*ModelParams)(nil),                 // 3: maat.v1.ModelParams
-	(*Credential)(nil),                  // 4: maat.v1.Credential
-	(*ModelAlias)(nil),                  // 5: maat.v1.ModelAlias
-	(*Model)(nil),                       // 6: maat.v1.Model
-	(*ListModelsRequest)(nil),           // 7: maat.v1.ListModelsRequest
-	(*ListModelsResponse)(nil),          // 8: maat.v1.ListModelsResponse
-	(*CreateCredentialRequest)(nil),     // 9: maat.v1.CreateCredentialRequest
-	(*CreateCredentialResponse)(nil),    // 10: maat.v1.CreateCredentialResponse
-	(*UpdateCredentialRequest)(nil),     // 11: maat.v1.UpdateCredentialRequest
-	(*UpdateCredentialResponse)(nil),    // 12: maat.v1.UpdateCredentialResponse
-	(*RotateCredentialKeyRequest)(nil),  // 13: maat.v1.RotateCredentialKeyRequest
-	(*RotateCredentialKeyResponse)(nil), // 14: maat.v1.RotateCredentialKeyResponse
-	(*DeleteCredentialRequest)(nil),     // 15: maat.v1.DeleteCredentialRequest
-	(*DeleteCredentialResponse)(nil),    // 16: maat.v1.DeleteCredentialResponse
-	(*ListCredentialsRequest)(nil),      // 17: maat.v1.ListCredentialsRequest
-	(*ListCredentialsResponse)(nil),     // 18: maat.v1.ListCredentialsResponse
-	(*GetCredentialRequest)(nil),        // 19: maat.v1.GetCredentialRequest
-	(*GetCredentialResponse)(nil),       // 20: maat.v1.GetCredentialResponse
-	(*TestCredentialRequest)(nil),       // 21: maat.v1.TestCredentialRequest
-	(*TestCredentialResponse)(nil),      // 22: maat.v1.TestCredentialResponse
-	(*CreateModelAliasRequest)(nil),     // 23: maat.v1.CreateModelAliasRequest
-	(*CreateModelAliasResponse)(nil),    // 24: maat.v1.CreateModelAliasResponse
-	(*UpdateModelAliasRequest)(nil),     // 25: maat.v1.UpdateModelAliasRequest
-	(*UpdateModelAliasResponse)(nil),    // 26: maat.v1.UpdateModelAliasResponse
-	(*DeleteModelAliasRequest)(nil),     // 27: maat.v1.DeleteModelAliasRequest
-	(*DeleteModelAliasResponse)(nil),    // 28: maat.v1.DeleteModelAliasResponse
-	(*ListModelAliasesRequest)(nil),     // 29: maat.v1.ListModelAliasesRequest
-	(*ListModelAliasesResponse)(nil),    // 30: maat.v1.ListModelAliasesResponse
-	(*GetModelAliasRequest)(nil),        // 31: maat.v1.GetModelAliasRequest
-	(*GetModelAliasResponse)(nil),       // 32: maat.v1.GetModelAliasResponse
-	nil,                                 // 33: maat.v1.CreateCredentialRequest.ExtraHeadersEntry
-	nil,                                 // 34: maat.v1.UpdateCredentialRequest.ExtraHeadersEntry
-	(*structpb.Struct)(nil),             // 35: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),       // 36: google.protobuf.Timestamp
-	(*PageRequest)(nil),                 // 37: maat.v1.PageRequest
-	(*PageResponse)(nil),                // 38: maat.v1.PageResponse
-	(*fieldmaskpb.FieldMask)(nil),       // 39: google.protobuf.FieldMask
+	(ModelProtocol)(0),                  // 2: maat.v1.ModelProtocol
+	(*Capabilities)(nil),                // 3: maat.v1.Capabilities
+	(*ModelParams)(nil),                 // 4: maat.v1.ModelParams
+	(*Credential)(nil),                  // 5: maat.v1.Credential
+	(*ModelAlias)(nil),                  // 6: maat.v1.ModelAlias
+	(*Model)(nil),                       // 7: maat.v1.Model
+	(*ListModelsRequest)(nil),           // 8: maat.v1.ListModelsRequest
+	(*ListModelsResponse)(nil),          // 9: maat.v1.ListModelsResponse
+	(*CreateCredentialRequest)(nil),     // 10: maat.v1.CreateCredentialRequest
+	(*CreateCredentialResponse)(nil),    // 11: maat.v1.CreateCredentialResponse
+	(*UpdateCredentialRequest)(nil),     // 12: maat.v1.UpdateCredentialRequest
+	(*UpdateCredentialResponse)(nil),    // 13: maat.v1.UpdateCredentialResponse
+	(*RotateCredentialKeyRequest)(nil),  // 14: maat.v1.RotateCredentialKeyRequest
+	(*RotateCredentialKeyResponse)(nil), // 15: maat.v1.RotateCredentialKeyResponse
+	(*DeleteCredentialRequest)(nil),     // 16: maat.v1.DeleteCredentialRequest
+	(*DeleteCredentialResponse)(nil),    // 17: maat.v1.DeleteCredentialResponse
+	(*ListCredentialsRequest)(nil),      // 18: maat.v1.ListCredentialsRequest
+	(*ListCredentialsResponse)(nil),     // 19: maat.v1.ListCredentialsResponse
+	(*GetCredentialRequest)(nil),        // 20: maat.v1.GetCredentialRequest
+	(*GetCredentialResponse)(nil),       // 21: maat.v1.GetCredentialResponse
+	(*TestCredentialRequest)(nil),       // 22: maat.v1.TestCredentialRequest
+	(*TestCredentialResponse)(nil),      // 23: maat.v1.TestCredentialResponse
+	(*CreateModelAliasRequest)(nil),     // 24: maat.v1.CreateModelAliasRequest
+	(*CreateModelAliasResponse)(nil),    // 25: maat.v1.CreateModelAliasResponse
+	(*UpdateModelAliasRequest)(nil),     // 26: maat.v1.UpdateModelAliasRequest
+	(*UpdateModelAliasResponse)(nil),    // 27: maat.v1.UpdateModelAliasResponse
+	(*DeleteModelAliasRequest)(nil),     // 28: maat.v1.DeleteModelAliasRequest
+	(*DeleteModelAliasResponse)(nil),    // 29: maat.v1.DeleteModelAliasResponse
+	(*ListModelAliasesRequest)(nil),     // 30: maat.v1.ListModelAliasesRequest
+	(*ListModelAliasesResponse)(nil),    // 31: maat.v1.ListModelAliasesResponse
+	(*GetModelAliasRequest)(nil),        // 32: maat.v1.GetModelAliasRequest
+	(*GetModelAliasResponse)(nil),       // 33: maat.v1.GetModelAliasResponse
+	nil,                                 // 34: maat.v1.CreateCredentialRequest.ExtraHeadersEntry
+	nil,                                 // 35: maat.v1.UpdateCredentialRequest.ExtraHeadersEntry
+	(*structpb.Struct)(nil),             // 36: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
+	(*PageRequest)(nil),                 // 38: maat.v1.PageRequest
+	(*PageResponse)(nil),                // 39: maat.v1.PageResponse
+	(*fieldmaskpb.FieldMask)(nil),       // 40: google.protobuf.FieldMask
 }
 var file_maat_v1_model_proto_depIdxs = []int32{
 	0,  // 0: maat.v1.ModelParams.reasoning_effort:type_name -> maat.v1.ReasoningEffort
-	35, // 1: maat.v1.ModelParams.extra_body:type_name -> google.protobuf.Struct
+	36, // 1: maat.v1.ModelParams.extra_body:type_name -> google.protobuf.Struct
 	1,  // 2: maat.v1.Credential.status:type_name -> maat.v1.CredentialStatus
-	36, // 3: maat.v1.Credential.last_verified_at:type_name -> google.protobuf.Timestamp
-	36, // 4: maat.v1.Credential.created_at:type_name -> google.protobuf.Timestamp
-	36, // 5: maat.v1.Credential.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 6: maat.v1.ModelAlias.capabilities:type_name -> maat.v1.Capabilities
-	3,  // 7: maat.v1.ModelAlias.params:type_name -> maat.v1.ModelParams
-	36, // 8: maat.v1.ModelAlias.created_at:type_name -> google.protobuf.Timestamp
-	36, // 9: maat.v1.ModelAlias.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 10: maat.v1.Model.capabilities:type_name -> maat.v1.Capabilities
-	37, // 11: maat.v1.ListModelsRequest.page:type_name -> maat.v1.PageRequest
-	6,  // 12: maat.v1.ListModelsResponse.models:type_name -> maat.v1.Model
-	38, // 13: maat.v1.ListModelsResponse.page:type_name -> maat.v1.PageResponse
-	33, // 14: maat.v1.CreateCredentialRequest.extra_headers:type_name -> maat.v1.CreateCredentialRequest.ExtraHeadersEntry
-	4,  // 15: maat.v1.CreateCredentialResponse.credential:type_name -> maat.v1.Credential
-	34, // 16: maat.v1.UpdateCredentialRequest.extra_headers:type_name -> maat.v1.UpdateCredentialRequest.ExtraHeadersEntry
-	39, // 17: maat.v1.UpdateCredentialRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 18: maat.v1.UpdateCredentialResponse.credential:type_name -> maat.v1.Credential
-	4,  // 19: maat.v1.RotateCredentialKeyResponse.credential:type_name -> maat.v1.Credential
-	37, // 20: maat.v1.ListCredentialsRequest.page:type_name -> maat.v1.PageRequest
-	4,  // 21: maat.v1.ListCredentialsResponse.credentials:type_name -> maat.v1.Credential
-	38, // 22: maat.v1.ListCredentialsResponse.page:type_name -> maat.v1.PageResponse
-	4,  // 23: maat.v1.GetCredentialResponse.credential:type_name -> maat.v1.Credential
-	5,  // 24: maat.v1.CreateModelAliasRequest.model_alias:type_name -> maat.v1.ModelAlias
-	5,  // 25: maat.v1.CreateModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
-	5,  // 26: maat.v1.UpdateModelAliasRequest.model_alias:type_name -> maat.v1.ModelAlias
-	39, // 27: maat.v1.UpdateModelAliasRequest.update_mask:type_name -> google.protobuf.FieldMask
-	5,  // 28: maat.v1.UpdateModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
-	37, // 29: maat.v1.ListModelAliasesRequest.page:type_name -> maat.v1.PageRequest
-	5,  // 30: maat.v1.ListModelAliasesResponse.model_aliases:type_name -> maat.v1.ModelAlias
-	38, // 31: maat.v1.ListModelAliasesResponse.page:type_name -> maat.v1.PageResponse
-	5,  // 32: maat.v1.GetModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
-	7,  // 33: maat.v1.ModelService.ListModels:input_type -> maat.v1.ListModelsRequest
-	9,  // 34: maat.v1.CredentialService.CreateCredential:input_type -> maat.v1.CreateCredentialRequest
-	11, // 35: maat.v1.CredentialService.UpdateCredential:input_type -> maat.v1.UpdateCredentialRequest
-	13, // 36: maat.v1.CredentialService.RotateCredentialKey:input_type -> maat.v1.RotateCredentialKeyRequest
-	15, // 37: maat.v1.CredentialService.DeleteCredential:input_type -> maat.v1.DeleteCredentialRequest
-	17, // 38: maat.v1.CredentialService.ListCredentials:input_type -> maat.v1.ListCredentialsRequest
-	19, // 39: maat.v1.CredentialService.GetCredential:input_type -> maat.v1.GetCredentialRequest
-	21, // 40: maat.v1.CredentialService.TestCredential:input_type -> maat.v1.TestCredentialRequest
-	23, // 41: maat.v1.ModelAliasService.CreateModelAlias:input_type -> maat.v1.CreateModelAliasRequest
-	25, // 42: maat.v1.ModelAliasService.UpdateModelAlias:input_type -> maat.v1.UpdateModelAliasRequest
-	27, // 43: maat.v1.ModelAliasService.DeleteModelAlias:input_type -> maat.v1.DeleteModelAliasRequest
-	29, // 44: maat.v1.ModelAliasService.ListModelAliases:input_type -> maat.v1.ListModelAliasesRequest
-	31, // 45: maat.v1.ModelAliasService.GetModelAlias:input_type -> maat.v1.GetModelAliasRequest
-	8,  // 46: maat.v1.ModelService.ListModels:output_type -> maat.v1.ListModelsResponse
-	10, // 47: maat.v1.CredentialService.CreateCredential:output_type -> maat.v1.CreateCredentialResponse
-	12, // 48: maat.v1.CredentialService.UpdateCredential:output_type -> maat.v1.UpdateCredentialResponse
-	14, // 49: maat.v1.CredentialService.RotateCredentialKey:output_type -> maat.v1.RotateCredentialKeyResponse
-	16, // 50: maat.v1.CredentialService.DeleteCredential:output_type -> maat.v1.DeleteCredentialResponse
-	18, // 51: maat.v1.CredentialService.ListCredentials:output_type -> maat.v1.ListCredentialsResponse
-	20, // 52: maat.v1.CredentialService.GetCredential:output_type -> maat.v1.GetCredentialResponse
-	22, // 53: maat.v1.CredentialService.TestCredential:output_type -> maat.v1.TestCredentialResponse
-	24, // 54: maat.v1.ModelAliasService.CreateModelAlias:output_type -> maat.v1.CreateModelAliasResponse
-	26, // 55: maat.v1.ModelAliasService.UpdateModelAlias:output_type -> maat.v1.UpdateModelAliasResponse
-	28, // 56: maat.v1.ModelAliasService.DeleteModelAlias:output_type -> maat.v1.DeleteModelAliasResponse
-	30, // 57: maat.v1.ModelAliasService.ListModelAliases:output_type -> maat.v1.ListModelAliasesResponse
-	32, // 58: maat.v1.ModelAliasService.GetModelAlias:output_type -> maat.v1.GetModelAliasResponse
-	46, // [46:59] is the sub-list for method output_type
-	33, // [33:46] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	37, // 3: maat.v1.Credential.last_verified_at:type_name -> google.protobuf.Timestamp
+	37, // 4: maat.v1.Credential.created_at:type_name -> google.protobuf.Timestamp
+	37, // 5: maat.v1.Credential.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 6: maat.v1.ModelAlias.capabilities:type_name -> maat.v1.Capabilities
+	4,  // 7: maat.v1.ModelAlias.params:type_name -> maat.v1.ModelParams
+	37, // 8: maat.v1.ModelAlias.created_at:type_name -> google.protobuf.Timestamp
+	37, // 9: maat.v1.ModelAlias.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 10: maat.v1.ModelAlias.protocol:type_name -> maat.v1.ModelProtocol
+	3,  // 11: maat.v1.Model.capabilities:type_name -> maat.v1.Capabilities
+	2,  // 12: maat.v1.Model.protocol:type_name -> maat.v1.ModelProtocol
+	38, // 13: maat.v1.ListModelsRequest.page:type_name -> maat.v1.PageRequest
+	7,  // 14: maat.v1.ListModelsResponse.models:type_name -> maat.v1.Model
+	39, // 15: maat.v1.ListModelsResponse.page:type_name -> maat.v1.PageResponse
+	34, // 16: maat.v1.CreateCredentialRequest.extra_headers:type_name -> maat.v1.CreateCredentialRequest.ExtraHeadersEntry
+	5,  // 17: maat.v1.CreateCredentialResponse.credential:type_name -> maat.v1.Credential
+	35, // 18: maat.v1.UpdateCredentialRequest.extra_headers:type_name -> maat.v1.UpdateCredentialRequest.ExtraHeadersEntry
+	40, // 19: maat.v1.UpdateCredentialRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 20: maat.v1.UpdateCredentialResponse.credential:type_name -> maat.v1.Credential
+	5,  // 21: maat.v1.RotateCredentialKeyResponse.credential:type_name -> maat.v1.Credential
+	38, // 22: maat.v1.ListCredentialsRequest.page:type_name -> maat.v1.PageRequest
+	5,  // 23: maat.v1.ListCredentialsResponse.credentials:type_name -> maat.v1.Credential
+	39, // 24: maat.v1.ListCredentialsResponse.page:type_name -> maat.v1.PageResponse
+	5,  // 25: maat.v1.GetCredentialResponse.credential:type_name -> maat.v1.Credential
+	6,  // 26: maat.v1.CreateModelAliasRequest.model_alias:type_name -> maat.v1.ModelAlias
+	6,  // 27: maat.v1.CreateModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
+	6,  // 28: maat.v1.UpdateModelAliasRequest.model_alias:type_name -> maat.v1.ModelAlias
+	40, // 29: maat.v1.UpdateModelAliasRequest.update_mask:type_name -> google.protobuf.FieldMask
+	6,  // 30: maat.v1.UpdateModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
+	38, // 31: maat.v1.ListModelAliasesRequest.page:type_name -> maat.v1.PageRequest
+	6,  // 32: maat.v1.ListModelAliasesResponse.model_aliases:type_name -> maat.v1.ModelAlias
+	39, // 33: maat.v1.ListModelAliasesResponse.page:type_name -> maat.v1.PageResponse
+	6,  // 34: maat.v1.GetModelAliasResponse.model_alias:type_name -> maat.v1.ModelAlias
+	8,  // 35: maat.v1.ModelService.ListModels:input_type -> maat.v1.ListModelsRequest
+	10, // 36: maat.v1.CredentialService.CreateCredential:input_type -> maat.v1.CreateCredentialRequest
+	12, // 37: maat.v1.CredentialService.UpdateCredential:input_type -> maat.v1.UpdateCredentialRequest
+	14, // 38: maat.v1.CredentialService.RotateCredentialKey:input_type -> maat.v1.RotateCredentialKeyRequest
+	16, // 39: maat.v1.CredentialService.DeleteCredential:input_type -> maat.v1.DeleteCredentialRequest
+	18, // 40: maat.v1.CredentialService.ListCredentials:input_type -> maat.v1.ListCredentialsRequest
+	20, // 41: maat.v1.CredentialService.GetCredential:input_type -> maat.v1.GetCredentialRequest
+	22, // 42: maat.v1.CredentialService.TestCredential:input_type -> maat.v1.TestCredentialRequest
+	24, // 43: maat.v1.ModelAliasService.CreateModelAlias:input_type -> maat.v1.CreateModelAliasRequest
+	26, // 44: maat.v1.ModelAliasService.UpdateModelAlias:input_type -> maat.v1.UpdateModelAliasRequest
+	28, // 45: maat.v1.ModelAliasService.DeleteModelAlias:input_type -> maat.v1.DeleteModelAliasRequest
+	30, // 46: maat.v1.ModelAliasService.ListModelAliases:input_type -> maat.v1.ListModelAliasesRequest
+	32, // 47: maat.v1.ModelAliasService.GetModelAlias:input_type -> maat.v1.GetModelAliasRequest
+	9,  // 48: maat.v1.ModelService.ListModels:output_type -> maat.v1.ListModelsResponse
+	11, // 49: maat.v1.CredentialService.CreateCredential:output_type -> maat.v1.CreateCredentialResponse
+	13, // 50: maat.v1.CredentialService.UpdateCredential:output_type -> maat.v1.UpdateCredentialResponse
+	15, // 51: maat.v1.CredentialService.RotateCredentialKey:output_type -> maat.v1.RotateCredentialKeyResponse
+	17, // 52: maat.v1.CredentialService.DeleteCredential:output_type -> maat.v1.DeleteCredentialResponse
+	19, // 53: maat.v1.CredentialService.ListCredentials:output_type -> maat.v1.ListCredentialsResponse
+	21, // 54: maat.v1.CredentialService.GetCredential:output_type -> maat.v1.GetCredentialResponse
+	23, // 55: maat.v1.CredentialService.TestCredential:output_type -> maat.v1.TestCredentialResponse
+	25, // 56: maat.v1.ModelAliasService.CreateModelAlias:output_type -> maat.v1.CreateModelAliasResponse
+	27, // 57: maat.v1.ModelAliasService.UpdateModelAlias:output_type -> maat.v1.UpdateModelAliasResponse
+	29, // 58: maat.v1.ModelAliasService.DeleteModelAlias:output_type -> maat.v1.DeleteModelAliasResponse
+	31, // 59: maat.v1.ModelAliasService.ListModelAliases:output_type -> maat.v1.ListModelAliasesResponse
+	33, // 60: maat.v1.ModelAliasService.GetModelAlias:output_type -> maat.v1.GetModelAliasResponse
+	48, // [48:61] is the sub-list for method output_type
+	35, // [35:48] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_maat_v1_model_proto_init() }
@@ -2337,7 +2413,7 @@ func file_maat_v1_model_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_model_proto_rawDesc), len(file_maat_v1_model_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   3,

@@ -4,13 +4,26 @@ package maat.v1;
 
 import "google/protobuf/struct.proto";
 
-// ContentPart 是消息或工具结果中的一段内容。Phase 1 只支持文本与 JSON，不支持图片。
+// BlobPart 引用已通过 BlobService.PutBlob 上传到项目存储的二进制附件（如图片、PDF、文本），
+// Temporal workflow 与事件流只携带轻量的 blob_ref，不内联大体积二进制数据（P2-S5）。
+message BlobPart {
+  // 内容寻址引用（sha256:<hex>）。
+  string blob_ref = 1;
+  // MIME 类型，例如 "image/png"、"application/pdf"、"text/plain"。
+  string media_type = 2;
+  // 可选原始文件名。
+  string filename = 3;
+}
+
+// ContentPart 是消息或工具结果中的一段内容：支持文本、结构化 JSON 与多模态 Blob 引用。
 message ContentPart {
   oneof part {
     // 纯文本。
     string text = 1;
     // 结构化 JSON。
     google.protobuf.Struct json = 2;
+    // 多模态/二进制 Blob 引用（P2-S5）。
+    BlobPart blob = 3;
   }
 }
 

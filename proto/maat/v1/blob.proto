@@ -5,11 +5,32 @@ package maat.v1;
 import "google/protobuf/timestamp.proto";
 import "maat/v1/common.proto";
 
-// BlobService 读取会话引用的 Blob（spec §13.2）：小对象直接返回，大对象返回预签名 URL。
+// BlobService 读写项目与会话引用的 Blob（spec §13.2，P2-S5 新增 PutBlob 上传多模态附件）。
 service BlobService {
   rpc GetBlob(GetBlobRequest) returns (GetBlobResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // PutBlob 上传多模态/二进制附件（图片、PDF、文本等，最大 20MB），按内容寻址存入项目隔离的对象存储，
+  // 返回 sha256:<hex> 引用供 ContentPart.blob 使用（P2-S5）。
+  rpc PutBlob(PutBlobRequest) returns (PutBlobResponse);
+}
+
+message PutBlobRequest {
+  // 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+  string project_id = 1;
+  // 允许的安全 MIME 类型：image/png、image/jpeg、image/webp、image/gif、application/pdf、text/*。
+  string media_type = 2;
+  // 可选原始文件名（≤ 256 字节）。
+  string filename = 3;
+  // 原始二进制数据（≤ 20MB）。
+  bytes data = 4;
+}
+
+message PutBlobResponse {
+  // 内容寻址引用（sha256:<hex>），可直接填入 BlobPart.blob_ref。
+  string ref = 1;
+  string media_type = 2;
+  uint64 size = 3;
 }
 
 message GetBlobRequest {

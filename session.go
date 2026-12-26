@@ -217,11 +217,30 @@ type MessageInput struct {
 	Parts []ContentPart
 }
 
-// ContentPart 是消息中的一段内容：Text 与 JSON 二选一（JSON 非空时使用 JSON）。
+// BlobRef 引用通过 Client.Blobs.Put 上传到项目存储的多模态/二进制附件（P2-S5）。
+type BlobRef struct {
+	Ref       string
+	MediaType string
+	Filename  string
+}
+
+// ContentPart 是消息中的一段内容：Text、JSON 与 Blob 三选一。
 type ContentPart struct {
 	Text string
 	// JSON 是结构化内容，值必须能表示为 JSON（string、float64、bool、nil、[]any、map[string]any 等）。
 	JSON map[string]any
+	// Blob 是多模态/二进制附件引用（P2-S5）；推荐使用 ImagePart / BlobPart 构造。
+	Blob *BlobRef
+}
+
+// ImagePart 构造图片 Blob 内容片段（mediaType 如 "image/png"、"image/jpeg"、"image/webp"、"image/gif"）。
+func ImagePart(blobRef, mediaType string) ContentPart {
+	return ContentPart{Blob: &BlobRef{Ref: blobRef, MediaType: mediaType}}
+}
+
+// BlobPart 构造带可选文件名的多模态/二进制附件内容片段（如图片、PDF、文本附件）。
+func BlobPart(blobRef, mediaType, filename string) ContentPart {
+	return ContentPart{Blob: &BlobRef{Ref: blobRef, MediaType: mediaType, Filename: filename}}
 }
 
 // TextMessage 构造只有一段文本的消息。
@@ -230,6 +249,14 @@ func TextMessage(text string) MessageInput { return MessageInput{Parts: []Conten
 func (m MessageInput) toProto() (*maatv1.MessageInput, error) {
 	out := &maatv1.MessageInput{Parts: make([]*maatv1.ContentPart, 0, len(m.Parts))}
 	for i, p := range m.Parts {
+		if p.Blob != nil {
+			out.Parts = append(out.Parts, &maatv1.ContentPart{Part: &maatv1.ContentPart_Blob{Blob: &maatv1.BlobPart{
+				BlobRef:   p.Blob.Ref,
+				MediaType: p.Blob.MediaType,
+				Filename:  p.Blob.Filename,
+			}}})
+			continue
+		}
 		if p.JSON == nil {
 			out.Parts = append(out.Parts, &maatv1.ContentPart{Part: &maatv1.ContentPart_Text{Text: p.Text}})
 			continue

@@ -35,11 +35,16 @@ const (
 const (
 	// BlobServiceGetBlobProcedure is the fully-qualified name of the BlobService's GetBlob RPC.
 	BlobServiceGetBlobProcedure = "/maat.v1.BlobService/GetBlob"
+	// BlobServicePutBlobProcedure is the fully-qualified name of the BlobService's PutBlob RPC.
+	BlobServicePutBlobProcedure = "/maat.v1.BlobService/PutBlob"
 )
 
 // BlobServiceClient is a client for the maat.v1.BlobService service.
 type BlobServiceClient interface {
 	GetBlob(context.Context, *connect.Request[v1.GetBlobRequest]) (*connect.Response[v1.GetBlobResponse], error)
+	// PutBlob 上传多模态/二进制附件（图片、PDF、文本等，最大 20MB），按内容寻址存入项目隔离的对象存储，
+	// 返回 sha256:<hex> 引用供 ContentPart.blob 使用（P2-S5）。
+	PutBlob(context.Context, *connect.Request[v1.PutBlobRequest]) (*connect.Response[v1.PutBlobResponse], error)
 }
 
 // NewBlobServiceClient constructs a client for the maat.v1.BlobService service. By default, it uses
@@ -60,12 +65,19 @@ func NewBlobServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		putBlob: connect.NewClient[v1.PutBlobRequest, v1.PutBlobResponse](
+			httpClient,
+			baseURL+BlobServicePutBlobProcedure,
+			connect.WithSchema(blobServiceMethods.ByName("PutBlob")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // blobServiceClient implements BlobServiceClient.
 type blobServiceClient struct {
 	getBlob *connect.Client[v1.GetBlobRequest, v1.GetBlobResponse]
+	putBlob *connect.Client[v1.PutBlobRequest, v1.PutBlobResponse]
 }
 
 // GetBlob calls maat.v1.BlobService.GetBlob.
@@ -73,9 +85,17 @@ func (c *blobServiceClient) GetBlob(ctx context.Context, req *connect.Request[v1
 	return c.getBlob.CallUnary(ctx, req)
 }
 
+// PutBlob calls maat.v1.BlobService.PutBlob.
+func (c *blobServiceClient) PutBlob(ctx context.Context, req *connect.Request[v1.PutBlobRequest]) (*connect.Response[v1.PutBlobResponse], error) {
+	return c.putBlob.CallUnary(ctx, req)
+}
+
 // BlobServiceHandler is an implementation of the maat.v1.BlobService service.
 type BlobServiceHandler interface {
 	GetBlob(context.Context, *connect.Request[v1.GetBlobRequest]) (*connect.Response[v1.GetBlobResponse], error)
+	// PutBlob 上传多模态/二进制附件（图片、PDF、文本等，最大 20MB），按内容寻址存入项目隔离的对象存储，
+	// 返回 sha256:<hex> 引用供 ContentPart.blob 使用（P2-S5）。
+	PutBlob(context.Context, *connect.Request[v1.PutBlobRequest]) (*connect.Response[v1.PutBlobResponse], error)
 }
 
 // NewBlobServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -92,10 +112,18 @@ func NewBlobServiceHandler(svc BlobServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	blobServicePutBlobHandler := connect.NewUnaryHandler(
+		BlobServicePutBlobProcedure,
+		svc.PutBlob,
+		connect.WithSchema(blobServiceMethods.ByName("PutBlob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/maat.v1.BlobService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BlobServiceGetBlobProcedure:
 			blobServiceGetBlobHandler.ServeHTTP(w, r)
+		case BlobServicePutBlobProcedure:
+			blobServicePutBlobHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +135,8 @@ type UnimplementedBlobServiceHandler struct{}
 
 func (UnimplementedBlobServiceHandler) GetBlob(context.Context, *connect.Request[v1.GetBlobRequest]) (*connect.Response[v1.GetBlobResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.BlobService.GetBlob is not implemented"))
+}
+
+func (UnimplementedBlobServiceHandler) PutBlob(context.Context, *connect.Request[v1.PutBlobRequest]) (*connect.Response[v1.PutBlobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("maat.v1.BlobService.PutBlob is not implemented"))
 }

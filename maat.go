@@ -49,6 +49,8 @@ type Client struct {
 	Events *Events
 	// Tools 显式认领、续约、回传（含隐式认领）与查询挂起的工具调用（P2-S4）。
 	Tools *Tools
+	// Blobs 上传项目级多模态/二进制附件（P2-S5）。
+	Blobs *Blobs
 	// Webhooks 管理项目级 Durable Outbox Webhook 订阅与投递记录（P2-S2）。
 	Webhooks *Webhooks
 	// Checkpoints 列出与标注 checkpoint（spec §8）。
@@ -123,6 +125,7 @@ func (c *Client) bindFacades() {
 	c.Sessions = &Sessions{c: c}
 	c.Events = &Events{c: c}
 	c.Tools = &Tools{c: c}
+	c.Blobs = &Blobs{c: c}
 	c.Webhooks = &Webhooks{c: c}
 	c.Checkpoints = &Checkpoints{c: c}
 	c.Projects = &Projects{c: c}

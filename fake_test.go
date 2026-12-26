@@ -47,6 +47,7 @@ type fakeBackend struct {
 	ckpts       func(req *maatv1.ListCheckpointsRequest) (*maatv1.ListCheckpointsResponse, error)
 	annotate    func(req *maatv1.AnnotateCheckpointRequest) (*maatv1.AnnotateCheckpointResponse, error)
 	getBlob     func(req *maatv1.GetBlobRequest) (*maatv1.GetBlobResponse, error)
+	putBlob     func(req *maatv1.PutBlobRequest) (*maatv1.PutBlobResponse, error)
 	threads     func(req *maatv1.ListThreadsRequest) (*maatv1.ListThreadsResponse, error)
 
 	createProject func(req *maatv1.CreateProjectRequest) (*maatv1.CreateProjectResponse, error)
@@ -164,6 +165,10 @@ func (f *fakeBackend) AnnotateCheckpoint(_ context.Context, req *connect.Request
 
 func (f *fakeBackend) GetBlob(_ context.Context, req *connect.Request[maatv1.GetBlobRequest]) (*connect.Response[maatv1.GetBlobResponse], error) {
 	return respond(f.getBlob(req.Msg))
+}
+
+func (f *fakeBackend) PutBlob(_ context.Context, req *connect.Request[maatv1.PutBlobRequest]) (*connect.Response[maatv1.PutBlobResponse], error) {
+	return respond(f.putBlob(req.Msg))
 }
 
 func (f *fakeBackend) ListThreads(_ context.Context, req *connect.Request[maatv1.ListThreadsRequest]) (*connect.Response[maatv1.ListThreadsResponse], error) {

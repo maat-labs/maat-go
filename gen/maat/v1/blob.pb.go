@@ -22,6 +22,139 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PutBlobRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+	ProjectId string `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// 允许的安全 MIME 类型：image/png、image/jpeg、image/webp、image/gif、application/pdf、text/*。
+	MediaType string `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	// 可选原始文件名（≤ 256 字节）。
+	Filename string `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	// 原始二进制数据（≤ 20MB）。
+	Data          []byte `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutBlobRequest) Reset() {
+	*x = PutBlobRequest{}
+	mi := &file_maat_v1_blob_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutBlobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutBlobRequest) ProtoMessage() {}
+
+func (x *PutBlobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_blob_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutBlobRequest.ProtoReflect.Descriptor instead.
+func (*PutBlobRequest) Descriptor() ([]byte, []int) {
+	return file_maat_v1_blob_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *PutBlobRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *PutBlobRequest) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *PutBlobRequest) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *PutBlobRequest) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type PutBlobResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 内容寻址引用（sha256:<hex>），可直接填入 BlobPart.blob_ref。
+	Ref           string `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	MediaType     string `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Size          uint64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutBlobResponse) Reset() {
+	*x = PutBlobResponse{}
+	mi := &file_maat_v1_blob_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutBlobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutBlobResponse) ProtoMessage() {}
+
+func (x *PutBlobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maat_v1_blob_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutBlobResponse.ProtoReflect.Descriptor instead.
+func (*PutBlobResponse) Descriptor() ([]byte, []int) {
+	return file_maat_v1_blob_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PutBlobResponse) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *PutBlobResponse) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *PutBlobResponse) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
 type GetBlobRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -35,7 +168,7 @@ type GetBlobRequest struct {
 
 func (x *GetBlobRequest) Reset() {
 	*x = GetBlobRequest{}
-	mi := &file_maat_v1_blob_proto_msgTypes[0]
+	mi := &file_maat_v1_blob_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +180,7 @@ func (x *GetBlobRequest) String() string {
 func (*GetBlobRequest) ProtoMessage() {}
 
 func (x *GetBlobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_blob_proto_msgTypes[0]
+	mi := &file_maat_v1_blob_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +193,7 @@ func (x *GetBlobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBlobRequest.ProtoReflect.Descriptor instead.
 func (*GetBlobRequest) Descriptor() ([]byte, []int) {
-	return file_maat_v1_blob_proto_rawDescGZIP(), []int{0}
+	return file_maat_v1_blob_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *GetBlobRequest) GetProjectId() string {
@@ -109,7 +242,7 @@ type GetBlobResponse struct {
 
 func (x *GetBlobResponse) Reset() {
 	*x = GetBlobResponse{}
-	mi := &file_maat_v1_blob_proto_msgTypes[1]
+	mi := &file_maat_v1_blob_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -121,7 +254,7 @@ func (x *GetBlobResponse) String() string {
 func (*GetBlobResponse) ProtoMessage() {}
 
 func (x *GetBlobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_blob_proto_msgTypes[1]
+	mi := &file_maat_v1_blob_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -134,7 +267,7 @@ func (x *GetBlobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBlobResponse.ProtoReflect.Descriptor instead.
 func (*GetBlobResponse) Descriptor() ([]byte, []int) {
-	return file_maat_v1_blob_proto_rawDescGZIP(), []int{1}
+	return file_maat_v1_blob_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetBlobResponse) GetRef() string {
@@ -231,7 +364,7 @@ type BlobMessage struct {
 
 func (x *BlobMessage) Reset() {
 	*x = BlobMessage{}
-	mi := &file_maat_v1_blob_proto_msgTypes[2]
+	mi := &file_maat_v1_blob_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -243,7 +376,7 @@ func (x *BlobMessage) String() string {
 func (*BlobMessage) ProtoMessage() {}
 
 func (x *BlobMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_maat_v1_blob_proto_msgTypes[2]
+	mi := &file_maat_v1_blob_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -256,7 +389,7 @@ func (x *BlobMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlobMessage.ProtoReflect.Descriptor instead.
 func (*BlobMessage) Descriptor() ([]byte, []int) {
-	return file_maat_v1_blob_proto_rawDescGZIP(), []int{2}
+	return file_maat_v1_blob_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BlobMessage) GetRole() string {
@@ -291,7 +424,19 @@ var File_maat_v1_blob_proto protoreflect.FileDescriptor
 
 const file_maat_v1_blob_proto_rawDesc = "" +
 	"\n" +
-	"\x12maat/v1/blob.proto\x12\amaat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14maat/v1/common.proto\"`\n" +
+	"\x12maat/v1/blob.proto\x12\amaat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14maat/v1/common.proto\"~\n" +
+	"\x0ePutBlobRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x02 \x01(\tR\tmediaType\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\x12\x12\n" +
+	"\x04data\x18\x04 \x01(\fR\x04data\"V\n" +
+	"\x0fPutBlobResponse\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x02 \x01(\tR\tmediaType\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x04R\x04size\"`\n" +
 	"\x0eGetBlobRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1d\n" +
@@ -311,9 +456,10 @@ const file_maat_v1_blob_proto_rawDesc = "" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12*\n" +
 	"\x05parts\x18\x02 \x03(\v2\x14.maat.v1.ContentPartR\x05parts\x12\x1c\n" +
 	"\treasoning\x18\x03 \x01(\tR\treasoning\x12\x18\n" +
-	"\apartial\x18\x04 \x01(\bR\apartial2P\n" +
+	"\apartial\x18\x04 \x01(\bR\apartial2\x8e\x01\n" +
 	"\vBlobService\x12A\n" +
-	"\aGetBlob\x12\x17.maat.v1.GetBlobRequest\x1a\x18.maat.v1.GetBlobResponse\"\x03\x90\x02\x01B\x83\x01\n" +
+	"\aGetBlob\x12\x17.maat.v1.GetBlobRequest\x1a\x18.maat.v1.GetBlobResponse\"\x03\x90\x02\x01\x12<\n" +
+	"\aPutBlob\x12\x17.maat.v1.PutBlobRequest\x1a\x18.maat.v1.PutBlobResponseB\x83\x01\n" +
 	"\vcom.maat.v1B\tBlobProtoP\x01Z,github.com/bootun/maat-go/gen/maat/v1;maatv1\xa2\x02\x03MXX\xaa\x02\aMaat.V1\xca\x02\aMaat\\V1\xe2\x02\x13Maat\\V1\\GPBMetadata\xea\x02\bMaat::V1b\x06proto3"
 
 var (
@@ -328,21 +474,25 @@ func file_maat_v1_blob_proto_rawDescGZIP() []byte {
 	return file_maat_v1_blob_proto_rawDescData
 }
 
-var file_maat_v1_blob_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_maat_v1_blob_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_maat_v1_blob_proto_goTypes = []any{
-	(*GetBlobRequest)(nil),        // 0: maat.v1.GetBlobRequest
-	(*GetBlobResponse)(nil),       // 1: maat.v1.GetBlobResponse
-	(*BlobMessage)(nil),           // 2: maat.v1.BlobMessage
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
-	(*ContentPart)(nil),           // 4: maat.v1.ContentPart
+	(*PutBlobRequest)(nil),        // 0: maat.v1.PutBlobRequest
+	(*PutBlobResponse)(nil),       // 1: maat.v1.PutBlobResponse
+	(*GetBlobRequest)(nil),        // 2: maat.v1.GetBlobRequest
+	(*GetBlobResponse)(nil),       // 3: maat.v1.GetBlobResponse
+	(*BlobMessage)(nil),           // 4: maat.v1.BlobMessage
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*ContentPart)(nil),           // 6: maat.v1.ContentPart
 }
 var file_maat_v1_blob_proto_depIdxs = []int32{
-	3, // 0: maat.v1.GetBlobResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
-	4, // 1: maat.v1.BlobMessage.parts:type_name -> maat.v1.ContentPart
-	0, // 2: maat.v1.BlobService.GetBlob:input_type -> maat.v1.GetBlobRequest
-	1, // 3: maat.v1.BlobService.GetBlob:output_type -> maat.v1.GetBlobResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
+	5, // 0: maat.v1.GetBlobResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
+	6, // 1: maat.v1.BlobMessage.parts:type_name -> maat.v1.ContentPart
+	2, // 2: maat.v1.BlobService.GetBlob:input_type -> maat.v1.GetBlobRequest
+	0, // 3: maat.v1.BlobService.PutBlob:input_type -> maat.v1.PutBlobRequest
+	3, // 4: maat.v1.BlobService.GetBlob:output_type -> maat.v1.GetBlobResponse
+	1, // 5: maat.v1.BlobService.PutBlob:output_type -> maat.v1.PutBlobResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
 	2, // [2:2] is the sub-list for extension extendee
 	0, // [0:2] is the sub-list for field type_name
@@ -354,7 +504,7 @@ func file_maat_v1_blob_proto_init() {
 		return
 	}
 	file_maat_v1_common_proto_init()
-	file_maat_v1_blob_proto_msgTypes[1].OneofWrappers = []any{
+	file_maat_v1_blob_proto_msgTypes[3].OneofWrappers = []any{
 		(*GetBlobResponse_Content)(nil),
 		(*GetBlobResponse_DownloadUrl)(nil),
 	}
@@ -364,7 +514,7 @@ func file_maat_v1_blob_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maat_v1_blob_proto_rawDesc), len(file_maat_v1_blob_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
