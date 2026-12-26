@@ -59,7 +59,7 @@ func (x *Executor) Attach(ctx context.Context, sessionID string) error {
 	if x.c.err != nil {
 		return x.c.err
 	}
-	ex, err := newExecutor(ctx, x.c, x.tools)
+	ex, err := newExecutor(ctx, x.c, "", x.tools)
 	if err != nil {
 		return err
 	}
@@ -70,6 +70,7 @@ func (x *Executor) Attach(ctx context.Context, sessionID string) error {
 	if err != nil {
 		return err
 	}
+	ex.projectID = s.projectID()
 	if s.ForkedFrom != nil && x.onFork != nil {
 		info, err := forkInfoOf(ctx, x.c, s)
 		if err != nil {
@@ -82,7 +83,7 @@ func (x *Executor) Attach(ctx context.Context, sessionID string) error {
 	if err := ex.backfill(ctx, sessionID); err != nil {
 		return err
 	}
-	for raw, err := range x.c.subscribe(ctx, subscription{sessionID: sessionID, afterSeq: s.LastSeq}) {
+	for raw, err := range x.c.subscribe(ctx, subscription{projectID: ex.projectID, sessionID: sessionID, afterSeq: s.LastSeq}) {
 		if err != nil {
 			return err
 		}
@@ -96,7 +97,7 @@ func forkInfoOf(ctx context.Context, x *Client, s *Session) (ForkInfo, error) {
 	info := ForkInfo{Session: s, From: *s.ForkedFrom}
 	err := x.call(ctx, true, func(ctx context.Context) error {
 		r, err := x.events.ListSessionEvents(ctx, connect.NewRequest(&maatv1.ListSessionEventsRequest{
-			SessionId: s.ID, Types: []string{"session.forked"}, Page: &maatv1.PageRequest{PageSize: 1},
+			ProjectId: s.projectID(), SessionId: s.ID, Types: []string{"session.forked"}, Page: &maatv1.PageRequest{PageSize: 1},
 		}))
 		if err != nil {
 			return err
@@ -114,12 +115,13 @@ func forkInfoOf(ctx context.Context, x *Client, s *Session) (ForkInfo, error) {
 
 // executor 执行一次订阅中收到的工具调用：认领 → 执行（并发受限）→ 按 lease/3 续约 → 回传。
 type executor struct {
-	c     *Client
-	tools map[string]Tool
-	sem   chan struct{}
-	ctx   context.Context
-	stop  context.CancelCauseFunc
-	wg    sync.WaitGroup
+	c         *Client
+	projectID string
+	tools     map[string]Tool
+	sem       chan struct{}
+	ctx       context.Context
+	stop      context.CancelCauseFunc
+	wg        sync.WaitGroup
 
 	mu sync.Mutex
 	// calls 是每个调用最近一次派发；调用解决（或所属 Run 结束）时删除。
@@ -139,7 +141,7 @@ type dispatch struct {
 	cancel  context.CancelCauseFunc
 }
 
-func newExecutor(ctx context.Context, c *Client, tools []Tool) (*executor, error) {
+func newExecutor(ctx context.Context, c *Client, projectID string, tools []Tool) (*executor, error) {
 	if _, err := toolDefinitions(tools); err != nil {
 		return nil, err
 	}
@@ -149,7 +151,7 @@ func newExecutor(ctx context.Context, c *Client, tools []Tool) (*executor, error
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	return &executor{
-		c: c, tools: m, sem: make(chan struct{}, c.cfg.toolConcurrency), ctx: ctx, stop: stop,
+		c: c, projectID: c.projectID(projectID), tools: m, sem: make(chan struct{}, c.cfg.toolConcurrency), ctx: ctx, stop: stop,
 		calls: map[string]*dispatch{}, known: map[string]callInfo{},
 	}, nil
 }
@@ -171,7 +173,7 @@ func (x *executor) backfill(ctx context.Context, sessionID string) error {
 		var res *maatv1.ListPendingToolCallsResponse
 		err := x.c.call(ctx, true, func(ctx context.Context) error {
 			r, err := x.c.tools.ListPendingToolCalls(ctx, connect.NewRequest(&maatv1.ListPendingToolCallsRequest{
-				SessionId: sessionID, Names: names, Page: &maatv1.PageRequest{PageToken: token},
+				ProjectId: x.projectID, SessionId: sessionID, Names: names, Page: &maatv1.PageRequest{PageToken: token},
 			}))
 			if err != nil {
 				return err
@@ -308,7 +310,7 @@ func (x *executor) claim(ctx context.Context, id string) (*maatv1.ClaimToolCallR
 	var res *maatv1.ClaimToolCallResponse
 	err := x.c.call(ctx, true, func(ctx context.Context) error {
 		r, err := x.c.tools.ClaimToolCall(ctx, connect.NewRequest(&maatv1.ClaimToolCallRequest{
-			ToolCallId: id, ExecutorId: x.c.executorID, LeaseSeconds: x.c.cfg.leaseSeconds(),
+			ProjectId: x.projectID, ToolCallId: id, ExecutorId: x.c.executorID, LeaseSeconds: x.c.cfg.leaseSeconds(),
 		}))
 		if err != nil {
 			return err
@@ -381,7 +383,7 @@ func (x *executor) renew(ctx context.Context, cancel context.CancelCauseFunc, id
 		}
 		err := x.c.call(ctx, true, func(ctx context.Context) error {
 			_, err := x.c.tools.RenewToolCallLease(ctx, connect.NewRequest(&maatv1.RenewToolCallLeaseRequest{
-				ToolCallId: id, LeaseToken: token, LeaseSeconds: x.c.cfg.leaseSeconds(),
+				ProjectId: x.projectID, ToolCallId: id, LeaseToken: token, LeaseSeconds: x.c.cfg.leaseSeconds(),
 			}))
 			return err
 		})
@@ -439,7 +441,7 @@ func (x *executor) submit(log *slog.Logger, id, token string, res ToolResult, re
 func (x *executor) submitOnce(ctx context.Context, id, token string, res *maatv1.ToolResult, ref string) error {
 	return x.c.call(ctx, true, func(ctx context.Context) error {
 		_, err := x.c.tools.SubmitToolResult(ctx, connect.NewRequest(&maatv1.SubmitToolResultRequest{
-			ToolCallId: id, LeaseToken: token, Result: res, ExecutorStateRef: ref, ExecutorId: x.c.executorID,
+			ProjectId: x.projectID, ToolCallId: id, LeaseToken: token, Result: res, ExecutorStateRef: ref, ExecutorId: x.c.executorID,
 		}))
 		return err
 	})

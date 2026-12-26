@@ -12,6 +12,7 @@ import (
 // Run 是线程从一次触发到重新空闲的一段工作，由 Session.Send 返回。
 type Run struct {
 	ID        string
+	ProjectID string
 	SessionID string
 	ThreadID  string
 	// MessageID 是触发（或插入）这个 Run 的消息。
@@ -59,12 +60,13 @@ type Result struct {
 func (r *Run) Stream(ctx context.Context, opts ...StreamOption) iter.Seq2[Event, error] {
 	o := newStreamOptions(opts)
 	return func(yield func(Event, error) bool) {
+		prj := r.c.projectID(r.ProjectID)
 		if len(r.tools) > 0 && !o.noAutoExecute {
 			if r.c.err != nil {
 				yield(nil, r.c.err)
 				return
 			}
-			ex, err := newExecutor(ctx, r.c, r.tools)
+			ex, err := newExecutor(ctx, r.c, prj, r.tools)
 			if err != nil {
 				yield(nil, err)
 				return
@@ -76,7 +78,7 @@ func (r *Run) Stream(ctx context.Context, opts ...StreamOption) iter.Seq2[Event,
 		acc := Result{RunID: r.ID}
 		scope := newRunScope(r.ID)
 		for raw, err := range r.c.subscribe(ctx, subscription{
-			sessionID: r.SessionID, afterSeq: r.afterSeq, token: o.resumeToken, includeDeltas: !o.noDeltas,
+			projectID: prj, sessionID: r.SessionID, afterSeq: r.afterSeq, token: o.resumeToken, includeDeltas: !o.noDeltas,
 			subthreadDeltas: o.subthreads && !o.noDeltas,
 		}) {
 			if err != nil {

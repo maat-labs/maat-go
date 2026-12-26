@@ -10,6 +10,8 @@ import (
 
 // ForkSessionParams 是 fork 会话的参数（spec §8.3）。
 type ForkSessionParams struct {
+	// ProjectID 是目标项目 ID；为空时使用 Client 的默认项目（WithProject），项目级 API Key 可留空。
+	ProjectID string
 	// CheckpointID 是 fork 点，必须是稳定的 checkpoint（见 Checkpoints.List 的 StableOnly），必填。
 	CheckpointID string
 	// Message 是新会话的第一条消息；为空（没有 Parts）时新会话保持空闲。
@@ -47,8 +49,9 @@ func (s *Sessions) Fork(ctx context.Context, p ForkSessionParams) (*ForkResult, 
 	if err != nil {
 		return nil, err
 	}
+	prj := s.c.projectID(p.ProjectID)
 	req := &maatv1.ForkSessionRequest{
-		CheckpointId: p.CheckpointID, Model: p.Model, Tools: defs, Title: p.Title, Metadata: p.Metadata,
+		ProjectId: prj, CheckpointId: p.CheckpointID, Model: p.Model, Tools: defs, Title: p.Title, Metadata: p.Metadata,
 		IdempotencyKey: p.IdempotencyKey,
 	}
 	if req.IdempotencyKey == "" {
@@ -76,12 +79,15 @@ func (s *Sessions) Fork(ctx context.Context, p ForkSessionParams) (*ForkResult, 
 		return nil, err
 	}
 	sess := s.c.sessionOf(res.GetSession())
+	if sess.ProjectID == "" {
+		sess.ProjectID = prj
+	}
 	sess.Tools = append([]Tool(nil), p.Tools...)
 	out := &ForkResult{Session: sess, ExecutorStateRef: res.GetExecutorStateRef()}
 	if res.GetRunId() != "" {
 		// 新会话的全部事件都属于这次 fork，Run 从头订阅。
 		out.Run = &Run{
-			ID: res.GetRunId(), SessionID: sess.ID, ThreadID: res.GetThreadId(), MessageID: res.GetMessageId(),
+			ID: res.GetRunId(), ProjectID: sess.projectID(), SessionID: sess.ID, ThreadID: res.GetThreadId(), MessageID: res.GetMessageId(),
 			Delivery: DeliveryNewRun, c: s.c, tools: append([]Tool(nil), p.Tools...),
 		}
 	}

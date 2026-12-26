@@ -28,7 +28,7 @@ message WhoAmIResponse {
   // API Key 名称或用户显示名。
   string name = 3;
   string org_id = 4;
-  // API Key 绑定的项目；控制台用户为空。
+  // API Key 绑定的项目；组织级 Service Key 与控制台用户为空。
   string project_id = 5;
   // API Key 的 scopes，例如 "sessions:write"。
   repeated string scopes = 6;

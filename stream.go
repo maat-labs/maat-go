@@ -62,6 +62,7 @@ func WithResumeToken(token string) StreamOption {
 
 // subscription 是一次会话事件订阅的参数。
 type subscription struct {
+	projectID     string
 	sessionID     string
 	afterSeq      uint64
 	token         string
@@ -89,7 +90,7 @@ func (c *Client) subscribe(ctx context.Context, sub subscription) iter.Seq2[RawE
 			id := newRequestID()
 			sctx, cancel := context.WithCancel(withRequestID(ctx, id))
 			stream, err := c.events.StreamSessionEvents(sctx, connect.NewRequest(&maatv1.StreamSessionEventsRequest{
-				SessionId: sub.sessionID, ResumeToken: token, AfterSeq: lastSeq, IncludeDeltas: &sub.includeDeltas,
+				ProjectId: c.projectID(sub.projectID), SessionId: sub.sessionID, ResumeToken: token, AfterSeq: lastSeq, IncludeDeltas: &sub.includeDeltas,
 				IncludeSubthreadDeltas: sub.subthreadDeltas,
 			}))
 			closing, stopped, received := false, false, 0

@@ -55,6 +55,8 @@ type Checkpoints struct{ c *Client }
 
 // ListCheckpointsParams 是列出 checkpoint 的过滤条件。
 type ListCheckpointsParams struct {
+	// ProjectID 是目标项目 ID；为空时使用 Client 的默认项目（WithProject），项目级 API Key 可留空。
+	ProjectID string
 	// ThreadID 只列出该线程的 checkpoint；为空表示全部线程。
 	ThreadID string
 	// Kind 只列出该粒度；为空表示全部。
@@ -73,7 +75,7 @@ func (cs *Checkpoints) List(ctx context.Context, sessionID string, p ListCheckpo
 			var res *maatv1.ListCheckpointsResponse
 			err := cs.c.call(ctx, true, func(ctx context.Context) error {
 				r, err := cs.c.sessions.ListCheckpoints(ctx, connect.NewRequest(&maatv1.ListCheckpointsRequest{
-					SessionId: sessionID, ThreadId: p.ThreadID, Kind: checkpointKindToProto[p.Kind], StableOnly: p.StableOnly,
+					ProjectId: cs.c.projectID(p.ProjectID), SessionId: sessionID, ThreadId: p.ThreadID, Kind: checkpointKindToProto[p.Kind], StableOnly: p.StableOnly,
 					Page: &maatv1.PageRequest{PageSize: p.PageSize, PageToken: token},
 				}))
 				if err != nil {
@@ -107,7 +109,7 @@ func (cs *Checkpoints) Annotate(ctx context.Context, checkpointID, executorState
 	var res *maatv1.AnnotateCheckpointResponse
 	err := cs.c.call(ctx, true, func(ctx context.Context) error {
 		r, err := cs.c.sessions.AnnotateCheckpoint(ctx, connect.NewRequest(&maatv1.AnnotateCheckpointRequest{
-			CheckpointId: checkpointID, ExecutorStateRef: executorStateRef,
+			ProjectId: cs.c.projectID(""), CheckpointId: checkpointID, ExecutorStateRef: executorStateRef,
 		}))
 		if err != nil {
 			return err

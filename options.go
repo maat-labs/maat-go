@@ -19,6 +19,7 @@ type Option func(*config)
 type config struct {
 	baseURL    string
 	apiKey     string
+	projectID  string
 	httpClient *http.Client
 	// maxAttempts 是一元调用的最大尝试次数（含第一次）；只有 Retryable 的错误才会重试。
 	maxAttempts int
@@ -64,6 +65,10 @@ func WithBaseURL(u string) Option { return func(c *config) { c.baseURL = u } }
 // WithAPIKey 设置平台 API Key。未设置时读取 MAAT_API_KEY。
 // API Key 只能在服务端使用，不得下发到浏览器（spec §14.1）。
 func WithAPIKey(key string) Option { return func(c *config) { c.apiKey = key } }
+
+// WithProject 设置默认项目 ID。使用组织级 Service API Key 时用于指定目标项目，
+// 也可以通过 Client.WithProject 为不同项目派生轻量级客户端。
+func WithProject(projectID string) Option { return func(c *config) { c.projectID = projectID } }
 
 // WithHTTPClient 设置底层 HTTP 客户端。事件流是长连接，请不要给它设置 Timeout。
 func WithHTTPClient(hc *http.Client) Option {

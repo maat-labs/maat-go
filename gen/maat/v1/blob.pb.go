@@ -98,11 +98,10 @@ type GetBlobResponse struct {
 	Body                 isGetBlobResponse_Body `protobuf_oneof:"body"`
 	DownloadUrlExpiresAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=download_url_expires_at,json=downloadUrlExpiresAt,proto3" json:"download_url_expires_at,omitempty"`
 	// 内容的公开格式，与存储格式无关：
-	//
-	//	message      application/json（BlobMessage 的 JSON）
-	//	tool_args    application/json（模型给出的参数原文）
-	//	tool_result  application/json（ToolResult 的 JSON）
-	//	summary      text/markdown; charset=utf-8
+	//   message      application/json（BlobMessage 的 JSON）
+	//   tool_args    application/json（模型给出的参数原文）
+	//   tool_result  application/json（ToolResult 的 JSON）
+	//   summary      text/markdown; charset=utf-8
 	ContentType   string `protobuf:"bytes,7,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

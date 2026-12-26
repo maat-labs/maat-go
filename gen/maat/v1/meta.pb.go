@@ -117,7 +117,7 @@ type WhoAmIResponse struct {
 	// API Key 名称或用户显示名。
 	Name  string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	OrgId string `protobuf:"bytes,4,opt,name=org_id,json=orgId,proto3" json:"org_id,omitempty"`
-	// API Key 绑定的项目；控制台用户为空。
+	// API Key 绑定的项目；组织级 Service Key 与控制台用户为空。
 	ProjectId string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// API Key 的 scopes，例如 "sessions:write"。
 	Scopes        []string `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`

@@ -23,6 +23,12 @@ type fakeBackend struct {
 	maatv1connect.UnimplementedEventServiceHandler
 	maatv1connect.UnimplementedToolServiceHandler
 	maatv1connect.UnimplementedBlobServiceHandler
+	maatv1connect.UnimplementedProjectServiceHandler
+	maatv1connect.UnimplementedCredentialServiceHandler
+	maatv1connect.UnimplementedModelAliasServiceHandler
+	maatv1connect.UnimplementedModelServiceHandler
+	maatv1connect.UnimplementedAgentServiceHandler
+	maatv1connect.UnimplementedApiKeyServiceHandler
 
 	whoAmI     func(ctx context.Context, req *connect.Request[maatv1.WhoAmIRequest]) (*connect.Response[maatv1.WhoAmIResponse], error)
 	create     func(req *maatv1.CreateSessionRequest) (*maatv1.CreateSessionResponse, error)
@@ -40,6 +46,42 @@ type fakeBackend struct {
 	annotate   func(req *maatv1.AnnotateCheckpointRequest) (*maatv1.AnnotateCheckpointResponse, error)
 	getBlob    func(req *maatv1.GetBlobRequest) (*maatv1.GetBlobResponse, error)
 	threads    func(req *maatv1.ListThreadsRequest) (*maatv1.ListThreadsResponse, error)
+
+	createProject func(req *maatv1.CreateProjectRequest) (*maatv1.CreateProjectResponse, error)
+	getProject    func(req *maatv1.GetProjectRequest) (*maatv1.GetProjectResponse, error)
+	listProjects  func(req *maatv1.ListProjectsRequest) (*maatv1.ListProjectsResponse, error)
+	updateProject func(req *maatv1.UpdateProjectRequest) (*maatv1.UpdateProjectResponse, error)
+	deleteProject func(req *maatv1.DeleteProjectRequest) (*maatv1.DeleteProjectResponse, error)
+
+	createCred func(req *maatv1.CreateCredentialRequest) (*maatv1.CreateCredentialResponse, error)
+	getCred    func(req *maatv1.GetCredentialRequest) (*maatv1.GetCredentialResponse, error)
+	listCreds  func(req *maatv1.ListCredentialsRequest) (*maatv1.ListCredentialsResponse, error)
+	updateCred func(req *maatv1.UpdateCredentialRequest) (*maatv1.UpdateCredentialResponse, error)
+	rotateCred func(req *maatv1.RotateCredentialKeyRequest) (*maatv1.RotateCredentialKeyResponse, error)
+	deleteCred func(req *maatv1.DeleteCredentialRequest) (*maatv1.DeleteCredentialResponse, error)
+	testCred   func(req *maatv1.TestCredentialRequest) (*maatv1.TestCredentialResponse, error)
+
+	createModel  func(req *maatv1.CreateModelAliasRequest) (*maatv1.CreateModelAliasResponse, error)
+	getModel     func(req *maatv1.GetModelAliasRequest) (*maatv1.GetModelAliasResponse, error)
+	listModels   func(req *maatv1.ListModelAliasesRequest) (*maatv1.ListModelAliasesResponse, error)
+	updateModel  func(req *maatv1.UpdateModelAliasRequest) (*maatv1.UpdateModelAliasResponse, error)
+	deleteModel  func(req *maatv1.DeleteModelAliasRequest) (*maatv1.DeleteModelAliasResponse, error)
+	listAvailMod func(req *maatv1.ListModelsRequest) (*maatv1.ListModelsResponse, error)
+
+	createAgent    func(req *maatv1.CreateAgentRequest) (*maatv1.CreateAgentResponse, error)
+	getAgent       func(req *maatv1.GetAgentRequest) (*maatv1.GetAgentResponse, error)
+	listAgents     func(req *maatv1.ListAgentsRequest) (*maatv1.ListAgentsResponse, error)
+	createAgentVer func(req *maatv1.CreateAgentVersionRequest) (*maatv1.CreateAgentVersionResponse, error)
+	getAgentVer    func(req *maatv1.GetAgentVersionRequest) (*maatv1.GetAgentVersionResponse, error)
+	listAgentVers  func(req *maatv1.ListAgentVersionsRequest) (*maatv1.ListAgentVersionsResponse, error)
+	setCurrentVer  func(req *maatv1.SetCurrentVersionRequest) (*maatv1.SetCurrentVersionResponse, error)
+	archiveAgent   func(req *maatv1.ArchiveAgentRequest) (*maatv1.ArchiveAgentResponse, error)
+	unarchiveAgent func(req *maatv1.UnarchiveAgentRequest) (*maatv1.UnarchiveAgentResponse, error)
+
+	createAPIKey func(req *maatv1.CreateApiKeyRequest) (*maatv1.CreateApiKeyResponse, error)
+	listAPIKeys  func(req *maatv1.ListApiKeysRequest) (*maatv1.ListApiKeysResponse, error)
+	revokeAPIKey func(req *maatv1.RevokeApiKeyRequest) (*maatv1.RevokeApiKeyResponse, error)
+
 	// conns[i] 是第 i 个事件流连接的行为；超出时连接一直保持到客户端断开。
 	conns []func(ctx context.Context, st *connect.ServerStream[maatv1.StreamSessionEventsResponse]) error
 
@@ -112,6 +154,126 @@ func (f *fakeBackend) ListThreads(_ context.Context, req *connect.Request[maatv1
 	return respond(f.threads(req.Msg))
 }
 
+func (f *fakeBackend) CreateProject(_ context.Context, req *connect.Request[maatv1.CreateProjectRequest]) (*connect.Response[maatv1.CreateProjectResponse], error) {
+	return respond(f.createProject(req.Msg))
+}
+
+func (f *fakeBackend) GetProject(_ context.Context, req *connect.Request[maatv1.GetProjectRequest]) (*connect.Response[maatv1.GetProjectResponse], error) {
+	return respond(f.getProject(req.Msg))
+}
+
+func (f *fakeBackend) ListProjects(_ context.Context, req *connect.Request[maatv1.ListProjectsRequest]) (*connect.Response[maatv1.ListProjectsResponse], error) {
+	return respond(f.listProjects(req.Msg))
+}
+
+func (f *fakeBackend) UpdateProject(_ context.Context, req *connect.Request[maatv1.UpdateProjectRequest]) (*connect.Response[maatv1.UpdateProjectResponse], error) {
+	return respond(f.updateProject(req.Msg))
+}
+
+func (f *fakeBackend) DeleteProject(_ context.Context, req *connect.Request[maatv1.DeleteProjectRequest]) (*connect.Response[maatv1.DeleteProjectResponse], error) {
+	return respond(f.deleteProject(req.Msg))
+}
+
+func (f *fakeBackend) CreateCredential(_ context.Context, req *connect.Request[maatv1.CreateCredentialRequest]) (*connect.Response[maatv1.CreateCredentialResponse], error) {
+	return respond(f.createCred(req.Msg))
+}
+
+func (f *fakeBackend) GetCredential(_ context.Context, req *connect.Request[maatv1.GetCredentialRequest]) (*connect.Response[maatv1.GetCredentialResponse], error) {
+	return respond(f.getCred(req.Msg))
+}
+
+func (f *fakeBackend) ListCredentials(_ context.Context, req *connect.Request[maatv1.ListCredentialsRequest]) (*connect.Response[maatv1.ListCredentialsResponse], error) {
+	return respond(f.listCreds(req.Msg))
+}
+
+func (f *fakeBackend) UpdateCredential(_ context.Context, req *connect.Request[maatv1.UpdateCredentialRequest]) (*connect.Response[maatv1.UpdateCredentialResponse], error) {
+	return respond(f.updateCred(req.Msg))
+}
+
+func (f *fakeBackend) RotateCredentialKey(_ context.Context, req *connect.Request[maatv1.RotateCredentialKeyRequest]) (*connect.Response[maatv1.RotateCredentialKeyResponse], error) {
+	return respond(f.rotateCred(req.Msg))
+}
+
+func (f *fakeBackend) DeleteCredential(_ context.Context, req *connect.Request[maatv1.DeleteCredentialRequest]) (*connect.Response[maatv1.DeleteCredentialResponse], error) {
+	return respond(f.deleteCred(req.Msg))
+}
+
+func (f *fakeBackend) TestCredential(_ context.Context, req *connect.Request[maatv1.TestCredentialRequest]) (*connect.Response[maatv1.TestCredentialResponse], error) {
+	return respond(f.testCred(req.Msg))
+}
+
+func (f *fakeBackend) CreateModelAlias(_ context.Context, req *connect.Request[maatv1.CreateModelAliasRequest]) (*connect.Response[maatv1.CreateModelAliasResponse], error) {
+	return respond(f.createModel(req.Msg))
+}
+
+func (f *fakeBackend) GetModelAlias(_ context.Context, req *connect.Request[maatv1.GetModelAliasRequest]) (*connect.Response[maatv1.GetModelAliasResponse], error) {
+	return respond(f.getModel(req.Msg))
+}
+
+func (f *fakeBackend) ListModelAliases(_ context.Context, req *connect.Request[maatv1.ListModelAliasesRequest]) (*connect.Response[maatv1.ListModelAliasesResponse], error) {
+	return respond(f.listModels(req.Msg))
+}
+
+func (f *fakeBackend) UpdateModelAlias(_ context.Context, req *connect.Request[maatv1.UpdateModelAliasRequest]) (*connect.Response[maatv1.UpdateModelAliasResponse], error) {
+	return respond(f.updateModel(req.Msg))
+}
+
+func (f *fakeBackend) DeleteModelAlias(_ context.Context, req *connect.Request[maatv1.DeleteModelAliasRequest]) (*connect.Response[maatv1.DeleteModelAliasResponse], error) {
+	return respond(f.deleteModel(req.Msg))
+}
+
+func (f *fakeBackend) ListModels(_ context.Context, req *connect.Request[maatv1.ListModelsRequest]) (*connect.Response[maatv1.ListModelsResponse], error) {
+	return respond(f.listAvailMod(req.Msg))
+}
+
+func (f *fakeBackend) CreateAgent(_ context.Context, req *connect.Request[maatv1.CreateAgentRequest]) (*connect.Response[maatv1.CreateAgentResponse], error) {
+	return respond(f.createAgent(req.Msg))
+}
+
+func (f *fakeBackend) GetAgent(_ context.Context, req *connect.Request[maatv1.GetAgentRequest]) (*connect.Response[maatv1.GetAgentResponse], error) {
+	return respond(f.getAgent(req.Msg))
+}
+
+func (f *fakeBackend) ListAgents(_ context.Context, req *connect.Request[maatv1.ListAgentsRequest]) (*connect.Response[maatv1.ListAgentsResponse], error) {
+	return respond(f.listAgents(req.Msg))
+}
+
+func (f *fakeBackend) CreateAgentVersion(_ context.Context, req *connect.Request[maatv1.CreateAgentVersionRequest]) (*connect.Response[maatv1.CreateAgentVersionResponse], error) {
+	return respond(f.createAgentVer(req.Msg))
+}
+
+func (f *fakeBackend) GetAgentVersion(_ context.Context, req *connect.Request[maatv1.GetAgentVersionRequest]) (*connect.Response[maatv1.GetAgentVersionResponse], error) {
+	return respond(f.getAgentVer(req.Msg))
+}
+
+func (f *fakeBackend) ListAgentVersions(_ context.Context, req *connect.Request[maatv1.ListAgentVersionsRequest]) (*connect.Response[maatv1.ListAgentVersionsResponse], error) {
+	return respond(f.listAgentVers(req.Msg))
+}
+
+func (f *fakeBackend) SetCurrentVersion(_ context.Context, req *connect.Request[maatv1.SetCurrentVersionRequest]) (*connect.Response[maatv1.SetCurrentVersionResponse], error) {
+	return respond(f.setCurrentVer(req.Msg))
+}
+
+func (f *fakeBackend) ArchiveAgent(_ context.Context, req *connect.Request[maatv1.ArchiveAgentRequest]) (*connect.Response[maatv1.ArchiveAgentResponse], error) {
+	return respond(f.archiveAgent(req.Msg))
+}
+
+func (f *fakeBackend) UnarchiveAgent(_ context.Context, req *connect.Request[maatv1.UnarchiveAgentRequest]) (*connect.Response[maatv1.UnarchiveAgentResponse], error) {
+	return respond(f.unarchiveAgent(req.Msg))
+}
+
+func (f *fakeBackend) CreateApiKey(_ context.Context, req *connect.Request[maatv1.CreateApiKeyRequest]) (*connect.Response[maatv1.CreateApiKeyResponse], error) {
+	return respond(f.createAPIKey(req.Msg))
+}
+
+func (f *fakeBackend) ListApiKeys(_ context.Context, req *connect.Request[maatv1.ListApiKeysRequest]) (*connect.Response[maatv1.ListApiKeysResponse], error) {
+	return respond(f.listAPIKeys(req.Msg))
+}
+
+func (f *fakeBackend) RevokeApiKey(_ context.Context, req *connect.Request[maatv1.RevokeApiKeyRequest]) (*connect.Response[maatv1.RevokeApiKeyResponse], error) {
+	return respond(f.revokeAPIKey(req.Msg))
+}
+
 func (f *fakeBackend) StreamSessionEvents(ctx context.Context, req *connect.Request[maatv1.StreamSessionEventsRequest],
 	st *connect.ServerStream[maatv1.StreamSessionEventsResponse]) error {
 	f.mu.Lock()
@@ -154,6 +316,12 @@ func newTestClient(t *testing.T, f *fakeBackend) *Client {
 	mux.Handle(maatv1connect.NewEventServiceHandler(f))
 	mux.Handle(maatv1connect.NewToolServiceHandler(f))
 	mux.Handle(maatv1connect.NewBlobServiceHandler(f))
+	mux.Handle(maatv1connect.NewProjectServiceHandler(f))
+	mux.Handle(maatv1connect.NewCredentialServiceHandler(f))
+	mux.Handle(maatv1connect.NewModelAliasServiceHandler(f))
+	mux.Handle(maatv1connect.NewModelServiceHandler(f))
+	mux.Handle(maatv1connect.NewAgentServiceHandler(f))
+	mux.Handle(maatv1connect.NewApiKeyServiceHandler(f))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	c := NewClient(WithBaseURL(srv.URL), WithAPIKey("test-key"), WithHTTPClient(srv.Client()),

@@ -18,6 +18,8 @@ type Sessions struct{ c *Client }
 
 // CreateSessionParams 是创建会话的参数。
 type CreateSessionParams struct {
+	// ProjectID 是目标项目 ID；为空时使用 Client 的默认项目（WithProject），项目级 API Key 可留空。
+	ProjectID string
 	// Agent 是 Agent ID（agt_…），必填。
 	Agent string
 	// AgentVersion 是 Agent 的版本；0 表示当前版本。
@@ -45,8 +47,9 @@ func (s *Sessions) Create(ctx context.Context, p CreateSessionParams) (*Session,
 	if key == "" {
 		key = newIdempotencyKey()
 	}
+	prj := s.c.projectID(p.ProjectID)
 	req := &maatv1.CreateSessionRequest{
-		AgentId: p.Agent, AgentVersion: p.AgentVersion, Model: p.Model, Title: p.Title, Metadata: p.Metadata,
+		ProjectId: prj, AgentId: p.Agent, AgentVersion: p.AgentVersion, Model: p.Model, Title: p.Title, Metadata: p.Metadata,
 		IdempotencyKey: key, Tools: defs,
 	}
 	var res *maatv1.CreateSessionResponse
@@ -62,15 +65,19 @@ func (s *Sessions) Create(ctx context.Context, p CreateSessionParams) (*Session,
 		return nil, err
 	}
 	sess := s.c.sessionOf(res.GetSession())
+	if sess.ProjectID == "" {
+		sess.ProjectID = prj
+	}
 	sess.Tools = append([]Tool(nil), p.Tools...)
 	return sess, nil
 }
 
 // Get 读取会话的最新状态。
 func (s *Sessions) Get(ctx context.Context, id string) (*Session, error) {
+	prj := s.c.projectID("")
 	var res *maatv1.GetSessionResponse
 	err := s.c.call(ctx, true, func(ctx context.Context) error {
-		r, err := s.c.sessions.GetSession(ctx, connect.NewRequest(&maatv1.GetSessionRequest{SessionId: id}))
+		r, err := s.c.sessions.GetSession(ctx, connect.NewRequest(&maatv1.GetSessionRequest{ProjectId: prj, SessionId: id}))
 		if err != nil {
 			return err
 		}
@@ -80,13 +87,19 @@ func (s *Sessions) Get(ctx context.Context, id string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.c.sessionOf(res.GetSession()), nil
+	sess := s.c.sessionOf(res.GetSession())
+	if sess.ProjectID == "" {
+		sess.ProjectID = prj
+	}
+	return sess, nil
 }
 
 // ListSessionsParams 是列出会话的过滤条件。
 type ListSessionsParams struct {
-	Statuses []SessionStatus
-	AgentID  string
+	// ProjectID 是目标项目 ID；为空时使用 Client 的默认项目（WithProject），项目级 API Key 可留空。
+	ProjectID string
+	Statuses  []SessionStatus
+	AgentID   string
 	// Metadata 过滤 metadata 中包含这些键值对的会话。
 	Metadata map[string]string
 	// IncludeArchived 为真时也列出已归档的会话。
@@ -97,6 +110,7 @@ type ListSessionsParams struct {
 
 // List 按创建时间倒序列出会话，自动翻页。
 func (s *Sessions) List(ctx context.Context, p ListSessionsParams) iter.Seq2[*Session, error] {
+	prj := s.c.projectID(p.ProjectID)
 	filter := &maatv1.SessionFilter{AgentId: p.AgentID, Metadata: p.Metadata, IncludeArchived: p.IncludeArchived}
 	for _, st := range p.Statuses {
 		filter.Statuses = append(filter.Statuses, sessionStatusToProto[st])
@@ -107,7 +121,7 @@ func (s *Sessions) List(ctx context.Context, p ListSessionsParams) iter.Seq2[*Se
 			var res *maatv1.ListSessionsResponse
 			err := s.c.call(ctx, true, func(ctx context.Context) error {
 				r, err := s.c.sessions.ListSessions(ctx, connect.NewRequest(&maatv1.ListSessionsRequest{
-					Filter: filter, Page: &maatv1.PageRequest{PageSize: p.PageSize, PageToken: token},
+					ProjectId: prj, Filter: filter, Page: &maatv1.PageRequest{PageSize: p.PageSize, PageToken: token},
 				}))
 				if err != nil {
 					return err
@@ -120,7 +134,11 @@ func (s *Sessions) List(ctx context.Context, p ListSessionsParams) iter.Seq2[*Se
 				return
 			}
 			for _, ps := range res.GetSessions() {
-				if !yield(s.c.sessionOf(ps), nil) {
+				sess := s.c.sessionOf(ps)
+				if sess.ProjectID == "" {
+					sess.ProjectID = prj
+				}
+				if !yield(sess, nil) {
 					return
 				}
 			}
@@ -140,6 +158,7 @@ var sessionStatusToProto = map[SessionStatus]maatv1.SessionStatus{
 // Session 是一个会话。字段是获取时的快照，最新状态用 Sessions.Get 重新读取。
 type Session struct {
 	ID           string
+	ProjectID    string
 	AgentID      string
 	AgentVersion uint32
 	// Model 是模型别名。
@@ -175,7 +194,7 @@ type ForkOrigin struct {
 
 func (c *Client) sessionOf(p *maatv1.Session) *Session {
 	s := &Session{
-		ID: p.GetId(), AgentID: p.GetAgentId(), AgentVersion: p.GetAgentVersion(), Model: p.GetModel(),
+		ID: p.GetId(), ProjectID: c.projectID(p.GetProjectId()), AgentID: p.GetAgentId(), AgentVersion: p.GetAgentVersion(), Model: p.GetModel(),
 		Status: enumOf[SessionStatus](p.GetStatus(), "SESSION_STATUS_"), Title: p.GetTitle(), Metadata: p.GetMetadata(),
 		PrimaryThreadID: p.GetPrimaryThreadId(), LastSeq: p.GetLastSeq(), PendingToolCalls: p.GetPendingToolCalls(),
 		Usage: usageOf(p.GetUsage()), Archived: p.GetLifecycle() == maatv1.Lifecycle_LIFECYCLE_ARCHIVED,
@@ -185,6 +204,10 @@ func (c *Client) sessionOf(p *maatv1.Session) *Session {
 		s.ForkedFrom = &ForkOrigin{SessionID: f.GetSessionId(), CheckpointID: f.GetCheckpointId(), Seq: f.GetSeq()}
 	}
 	return s
+}
+
+func (s *Session) projectID() string {
+	return s.c.projectID(s.ProjectID)
 }
 
 // MessageInput 是发送给 Agent 的消息。Phase 1 只支持文本与 JSON。
@@ -278,8 +301,9 @@ func (s *Session) SendInput(ctx context.Context, in MessageInput, opts ...SendOp
 			return nil, err
 		}
 	}
+	prj := s.projectID()
 	req := &maatv1.SendMessageRequest{
-		SessionId: s.ID, ThreadId: o.threadID, Message: msg, ClientMessageId: o.clientMessageID, Model: o.model,
+		ProjectId: prj, SessionId: s.ID, ThreadId: o.threadID, Message: msg, ClientMessageId: o.clientMessageID, Model: o.model,
 		Tools: defs, Interrupt: o.interrupt,
 	}
 	var res *maatv1.SendMessageResponse
@@ -299,7 +323,7 @@ func (s *Session) SendInput(ctx context.Context, in MessageInput, opts ...SendOp
 		thread = s.PrimaryThreadID
 	}
 	return &Run{
-		ID: res.GetRunId(), SessionID: s.ID, ThreadID: thread, MessageID: res.GetMessageId(),
+		ID: res.GetRunId(), ProjectID: prj, SessionID: s.ID, ThreadID: thread, MessageID: res.GetMessageId(),
 		Delivery: enumOf[Delivery](res.GetDelivery(), "DELIVERY_"), c: s.c, afterSeq: s.LastSeq,
 		tools: append([]Tool(nil), tools...),
 	}, nil
@@ -319,7 +343,7 @@ func InterruptThread(threadID string) InterruptOption {
 //
 // 中断不是幂等的，出错时不会自动重试。
 func (s *Session) Interrupt(ctx context.Context, opts ...InterruptOption) error {
-	req := &maatv1.InterruptSessionRequest{SessionId: s.ID}
+	req := &maatv1.InterruptSessionRequest{ProjectId: s.projectID(), SessionId: s.ID}
 	for _, f := range opts {
 		f(req)
 	}
@@ -378,7 +402,7 @@ func (s *Session) History(ctx context.Context, afterSeq uint64, opts ...HistoryO
 			var res *maatv1.ListSessionEventsResponse
 			err := s.c.call(ctx, true, func(ctx context.Context) error {
 				r, err := s.c.events.ListSessionEvents(ctx, connect.NewRequest(&maatv1.ListSessionEventsRequest{
-					SessionId: s.ID, AfterSeq: afterSeq, Page: &maatv1.PageRequest{PageSize: historyPageSize, PageToken: token},
+					ProjectId: s.projectID(), SessionId: s.ID, AfterSeq: afterSeq, Page: &maatv1.PageRequest{PageSize: historyPageSize, PageToken: token},
 					ThreadIds: o.threadIDs, Types: o.types, IncludeAncestors: o.ancestors, ExpandRefs: o.expandRefs,
 				}))
 				if err != nil {
@@ -411,7 +435,7 @@ func (s *Session) Stream(ctx context.Context, opts ...StreamOption) iter.Seq2[Ev
 	return func(yield func(Event, error) bool) {
 		rec := NewReconciler()
 		for raw, err := range s.c.subscribe(ctx, subscription{
-			sessionID: s.ID, afterSeq: o.afterSeq, token: o.resumeToken, includeDeltas: !o.noDeltas, subthreadDeltas: o.subthreads,
+			projectID: s.projectID(), sessionID: s.ID, afterSeq: o.afterSeq, token: o.resumeToken, includeDeltas: !o.noDeltas, subthreadDeltas: o.subthreads,
 		}) {
 			if err != nil {
 				yield(nil, err)

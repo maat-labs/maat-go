@@ -1364,8 +1364,10 @@ type SessionFilter struct {
 	HasError bool `protobuf:"varint,7,opt,name=has_error,json=hasError,proto3" json:"has_error,omitempty"`
 	// 默认只列出 active；为 true 时也包括 archived。
 	IncludeArchived bool `protobuf:"varint,8,opt,name=include_archived,json=includeArchived,proto3" json:"include_archived,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// 会话当前使用的模型别名。
+	Model         string `protobuf:"bytes,9,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SessionFilter) Reset() {
@@ -1452,6 +1454,13 @@ func (x *SessionFilter) GetIncludeArchived() bool {
 		return x.IncludeArchived
 	}
 	return false
+}
+
+func (x *SessionFilter) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
 }
 
 type CreateSessionRequest struct {
@@ -3310,7 +3319,7 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x05label\x18\n" +
 	" \x01(\tR\x05label\x129\n" +
 	"\n" +
-	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xc7\x03\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xdd\x03\n" +
 	"\rSessionFilter\x122\n" +
 	"\bstatuses\x18\x01 \x03(\x0e2\x16.maat.v1.SessionStatusR\bstatuses\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x1c\n" +
@@ -3320,7 +3329,8 @@ const file_maat_v1_session_proto_rawDesc = "" +
 	"\x0ecreated_before\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\rcreatedBefore\x12@\n" +
 	"\bmetadata\x18\x06 \x03(\v2$.maat.v1.SessionFilter.MetadataEntryR\bmetadata\x12\x1b\n" +
 	"\thas_error\x18\a \x01(\bR\bhasError\x12)\n" +
-	"\x10include_archived\x18\b \x01(\bR\x0fincludeArchived\x1a;\n" +
+	"\x10include_archived\x18\b \x01(\bR\x0fincludeArchived\x12\x14\n" +
+	"\x05model\x18\t \x01(\tR\x05model\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xeb\x03\n" +

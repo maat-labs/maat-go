@@ -1,0 +1,265 @@
+syntax = "proto3";
+
+package maat.v1;
+
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "maat/v1/common.proto";
+
+// ModelService 是 SDK 可见的模型列表（spec §13.2）：只返回别名与能力，不含任何凭据信息。
+service ModelService {
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// CredentialService 管理项目的 LLM 端点凭据（spec §13.3）。API Key 只写不读。
+service CredentialService {
+  rpc CreateCredential(CreateCredentialRequest) returns (CreateCredentialResponse);
+  rpc UpdateCredential(UpdateCredentialRequest) returns (UpdateCredentialResponse);
+  rpc RotateCredentialKey(RotateCredentialKeyRequest) returns (RotateCredentialKeyResponse);
+  rpc DeleteCredential(DeleteCredentialRequest) returns (DeleteCredentialResponse);
+  rpc ListCredentials(ListCredentialsRequest) returns (ListCredentialsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetCredential(GetCredentialRequest) returns (GetCredentialResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // TestCredential 经 egress 发一次最小请求（GET {base}/models，失败时退化为 max_tokens=1 的对话请求）。
+  rpc TestCredential(TestCredentialRequest) returns (TestCredentialResponse);
+}
+
+// ModelAliasService 管理模型别名（spec §13.3）。推理参数只能在这里配置（D11）。
+service ModelAliasService {
+  rpc CreateModelAlias(CreateModelAliasRequest) returns (CreateModelAliasResponse);
+  rpc UpdateModelAlias(UpdateModelAliasRequest) returns (UpdateModelAliasResponse);
+  rpc DeleteModelAlias(DeleteModelAliasRequest) returns (DeleteModelAliasResponse);
+  rpc ListModelAliases(ListModelAliasesRequest) returns (ListModelAliasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetModelAlias(GetModelAliasRequest) returns (GetModelAliasResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Capabilities 是上游模型的能力标记，决定 Harness 如何组装请求与解析输出（spec §10.3）。
+message Capabilities {
+  bool tools = 1;
+  bool parallel_tool_calls = 2;
+  bool stream_usage = 3;
+  bool reasoning_field = 4;
+  bool multiple_system_messages = 5;
+}
+
+// ReasoningEffort 是推理强度。
+enum ReasoningEffort {
+  REASONING_EFFORT_UNSPECIFIED = 0;
+  REASONING_EFFORT_LOW = 1;
+  REASONING_EFFORT_MEDIUM = 2;
+  REASONING_EFFORT_HIGH = 3;
+}
+
+// ModelParams 是推理参数。未设置的字段不下发给上游；合并时 override 中已设置的字段覆盖别名的值。
+message ModelParams {
+  // [0, 2]
+  optional double temperature = 1;
+  // (0, 1]
+  optional double top_p = 2;
+  // [1, max_output_tokens]
+  optional uint32 max_tokens = 3;
+  ReasoningEffort reasoning_effort = 4;
+  // 合并到请求顶层的额外字段；≤ 16KB，不得包含 model、messages、tools、stream 等保留键。
+  google.protobuf.Struct extra_body = 5;
+}
+
+// CredentialStatus 是凭据状态。
+enum CredentialStatus {
+  CREDENTIAL_STATUS_UNSPECIFIED = 0;
+  CREDENTIAL_STATUS_ACTIVE = 1;
+  CREDENTIAL_STATUS_DISABLED = 2;
+}
+
+// Credential 是凭据的只读视图：只含 Key 的末 4 位，额外请求头只给名字。
+message Credential {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string base_url = 4;
+  // API Key 末 4 位，用于掩码展示（如 sk-…abcd）。
+  string key_hint = 5;
+  repeated string extra_header_names = 6;
+  CredentialStatus status = 7;
+  google.protobuf.Timestamp last_verified_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+// ModelAlias 是项目内唯一的模型别名（spec §4.2）。
+message ModelAlias {
+  string id = 1;
+  string project_id = 2;
+  // ^[a-z0-9][a-z0-9._-]{0,63}$
+  string alias = 3;
+  string display_name = 4;
+  string credential_id = 5;
+  string upstream_model = 6;
+  Capabilities capabilities = 7;
+  ModelParams params = 8;
+  uint32 context_window = 9;
+  uint32 max_output_tokens = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// Model 是 SDK 可见的模型信息。
+message Model {
+  string alias = 1;
+  string display_name = 2;
+  Capabilities capabilities = 3;
+  uint32 context_window = 4;
+  uint32 max_output_tokens = 5;
+}
+
+message ListModelsRequest {
+  // 为空时取 API Key 绑定的项目。
+  string project_id = 1;
+  PageRequest page = 2;
+}
+
+message ListModelsResponse {
+  repeated Model models = 1;
+  PageResponse page = 2;
+}
+
+message CreateCredentialRequest {
+  string project_id = 1;
+  string name = 2;
+  string base_url = 3;
+  // 只写：明文只在请求中出现，保存时信封加密。
+  string api_key = 4;
+  // 额外请求头（值同样加密保存）。
+  map<string, string> extra_headers = 5;
+}
+
+message CreateCredentialResponse {
+  Credential credential = 1;
+}
+
+message UpdateCredentialRequest {
+  string project_id = 1;
+  string credential_id = 2;
+  string name = 3;
+  string base_url = 4;
+  // 整体替换额外请求头。
+  map<string, string> extra_headers = 5;
+  // 要更新的字段：name、base_url、extra_headers。
+  google.protobuf.FieldMask update_mask = 6;
+}
+
+message UpdateCredentialResponse {
+  Credential credential = 1;
+}
+
+message RotateCredentialKeyRequest {
+  string project_id = 1;
+  string credential_id = 2;
+  string api_key = 3;
+}
+
+message RotateCredentialKeyResponse {
+  Credential credential = 1;
+}
+
+message DeleteCredentialRequest {
+  string project_id = 1;
+  string credential_id = 2;
+}
+
+message DeleteCredentialResponse {}
+
+message ListCredentialsRequest {
+  string project_id = 1;
+  PageRequest page = 2;
+}
+
+message ListCredentialsResponse {
+  repeated Credential credentials = 1;
+  PageResponse page = 2;
+}
+
+message GetCredentialRequest {
+  string project_id = 1;
+  string credential_id = 2;
+}
+
+message GetCredentialResponse {
+  Credential credential = 1;
+}
+
+message TestCredentialRequest {
+  string project_id = 1;
+  string credential_id = 2;
+  // /models 不可用时，用这个上游模型名发一次 max_tokens=1 的对话请求；为空则只测 /models。
+  string upstream_model = 3;
+}
+
+message TestCredentialResponse {
+  bool ok = 1;
+  // 最后一次请求的 HTTP 状态码；连接失败时为 0。
+  int32 status_code = 2;
+  uint32 latency_ms = 3;
+  // 实际使用的探测方式："models" 或 "chat_completion"。
+  string method = 4;
+  // 脱敏后的错误摘要。
+  string error = 5;
+}
+
+message CreateModelAliasRequest {
+  string project_id = 1;
+  // id、project_id 与时间字段由服务端填写。
+  ModelAlias model_alias = 2;
+}
+
+message CreateModelAliasResponse {
+  ModelAlias model_alias = 1;
+}
+
+message UpdateModelAliasRequest {
+  string project_id = 1;
+  // 必须带 id。
+  ModelAlias model_alias = 2;
+  // 要更新的字段，如 display_name、credential_id、upstream_model、capabilities、params、
+  // context_window、max_output_tokens。alias 本身不可修改。
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateModelAliasResponse {
+  ModelAlias model_alias = 1;
+}
+
+message DeleteModelAliasRequest {
+  string project_id = 1;
+  string model_alias_id = 2;
+}
+
+message DeleteModelAliasResponse {}
+
+message ListModelAliasesRequest {
+  string project_id = 1;
+  PageRequest page = 2;
+}
+
+message ListModelAliasesResponse {
+  repeated ModelAlias model_aliases = 1;
+  PageResponse page = 2;
+}
+
+message GetModelAliasRequest {
+  string project_id = 1;
+  string model_alias_id = 2;
+}
+
+message GetModelAliasResponse {
+  ModelAlias model_alias = 1;
+}

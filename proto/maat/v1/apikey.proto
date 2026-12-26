@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package maat.v1;
+
+import "google/protobuf/timestamp.proto";
+import "maat/v1/common.proto";
+
+// ApiKeyService 管理平台 API Key（spec §13.3、§15.3）。
+service ApiKeyService {
+  // CreateApiKey 创建 Key；明文只在响应中返回这一次。
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyResponse);
+  rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RevokeApiKey(RevokeApiKeyRequest) returns (RevokeApiKeyResponse);
+}
+
+// ApiKey 是 API Key 的只读视图（不含密钥）。
+// project_id 非空时为项目级 Key；为空时为组织级 Service Key（作用于 org_id 下的项目）。
+message ApiKey {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  // maat_live_<prefix>_... 中的 8 位前缀，用于识别。
+  string prefix = 4;
+  // 项目级 scope：sessions:read、sessions:write、tools:execute、models:read、project:admin；
+  // 组织级 scope（仅组织级 Service Key 可用）：org:projects:write、org:admin。
+  repeated string scopes = 5;
+  string created_by = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  google.protobuf.Timestamp last_used_at = 8;
+  google.protobuf.Timestamp revoked_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // 所属组织 ID（项目级与组织级 Key 均有值）。
+  string org_id = 11;
+}
+
+message CreateApiKeyRequest {
+  // 非空时创建项目级 Key；为空且 org_id 非空时创建组织级 Service Key。
+  string project_id = 1;
+  string name = 2;
+  repeated string scopes = 3;
+  // 可选：过期时间。
+  google.protobuf.Timestamp expires_at = 4;
+  // 创建组织级 Service Key 时必填（此时 project_id 必须为空）；创建项目级 Key 时可选（若提供则须与项目所属组织一致）。
+  string org_id = 5;
+}
+
+message CreateApiKeyResponse {
+  ApiKey api_key = 1;
+  // 明文，只返回这一次。
+  string plaintext = 2;
+}
+
+message ListApiKeysRequest {
+  // 非空时列出项目级 Key；为空且 org_id 非空时列出组织级 Service Key。
+  string project_id = 1;
+  bool include_revoked = 2;
+  PageRequest page = 3;
+  // 列出组织级 Service Key 时必填（此时 project_id 必须为空）。
+  string org_id = 4;
+}
+
+message ListApiKeysResponse {
+  repeated ApiKey api_keys = 1;
+  PageResponse page = 2;
+}
+
+message RevokeApiKeyRequest {
+  // 非空时吊销项目级 Key；为空且 org_id 非空时吊销组织级 Service Key。
+  string project_id = 1;
+  string api_key_id = 2;
+  // 吊销组织级 Service Key 时必填（此时 project_id 必须为空）。
+  string org_id = 3;
+}
+
+message RevokeApiKeyResponse {
+  ApiKey api_key = 1;
+}

@@ -31,7 +31,9 @@ type Blob struct {
 func (s *Session) GetBlob(ctx context.Context, ref string) (*Blob, error) {
 	var res *maatv1.GetBlobResponse
 	err := s.c.call(ctx, true, func(ctx context.Context) error {
-		r, err := s.c.blobs.GetBlob(ctx, connect.NewRequest(&maatv1.GetBlobRequest{SessionId: s.ID, Ref: ref}))
+		r, err := s.c.blobs.GetBlob(ctx, connect.NewRequest(&maatv1.GetBlobRequest{
+			ProjectId: s.projectID(), SessionId: s.ID, Ref: ref,
+		}))
 		if err != nil {
 			return err
 		}

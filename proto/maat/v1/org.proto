@@ -1,0 +1,307 @@
+syntax = "proto3";
+
+package maat.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "maat/v1/common.proto";
+
+// OrgService 管理组织（spec §13.3、ADR 0055）。
+service OrgService {
+  rpc GetOrganization(GetOrganizationRequest) returns (GetOrganizationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListOrganizations 列出调用者所属的组织（不含已停用的）；平台管理员列出全部组织。
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse);
+  // CreateOrganization 在一个事务中创建组织、owner 与可选的第一个项目（平台管理员）。
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse);
+  // SuspendOrganization 停用组织（平台管理员）：成员与 API Key 立即失去访问权限，正在执行的 Run 不中断。
+  // 已停用时保留第一次的时间与原因。
+  rpc SuspendOrganization(SuspendOrganizationRequest) returns (SuspendOrganizationResponse);
+  // ResumeOrganization 恢复组织（平台管理员）；未停用时不变。
+  rpc ResumeOrganization(ResumeOrganizationRequest) returns (ResumeOrganizationResponse);
+}
+
+// ProjectService 管理项目、配额与保留策略。
+service ProjectService {
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse);
+  // DeleteProject 删除项目（组织 owner / admin，ADR 0055 §4）：立即生效，项目的 API Key 全部吊销、成员失去访问权限；
+  // 会话随后被终止，数据在 sweeper.purge_after 之后由后台任务清除。不能撤销。
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+}
+
+// MemberService 管理用户、组织成员与项目角色。
+service MemberService {
+  // CreateUser 创建本地账号并加入组织；初始密码只返回一次。
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
+  // RemoveMember 移除成员；不能移除最后一个 owner。
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+}
+
+// OrgRole 是组织角色（spec §16.2）。
+enum OrgRole {
+  ORG_ROLE_UNSPECIFIED = 0;
+  ORG_ROLE_OWNER = 1;
+  ORG_ROLE_ADMIN = 2;
+  ORG_ROLE_MEMBER = 3;
+}
+
+// ProjectRole 是项目角色（spec §16.2）。
+enum ProjectRole {
+  PROJECT_ROLE_UNSPECIFIED = 0;
+  PROJECT_ROLE_ADMIN = 1;
+  PROJECT_ROLE_DEVELOPER = 2;
+  PROJECT_ROLE_VIEWER = 3;
+}
+
+// OrganizationStatus 是组织状态（ADR 0055）。
+enum OrganizationStatus {
+  ORGANIZATION_STATUS_UNSPECIFIED = 0;
+  ORGANIZATION_STATUS_ACTIVE = 1;
+  // 成员（平台管理员除外）失去该组织与其项目的全部角色，API Key 认证失败。
+  ORGANIZATION_STATUS_SUSPENDED = 2;
+}
+
+// Organization 是租户顶层。
+message Organization {
+  string id = 1;
+  string name = 2;
+  string slug = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  OrganizationStatus status = 6;
+  // 只在已停用时有值。
+  google.protobuf.Timestamp suspended_at = 7;
+  string suspend_reason = 8;
+}
+
+// ProjectQuotas 是项目配额（spec §13.5）；0 表示使用默认值。
+message ProjectQuotas {
+  uint32 max_running_sessions = 1;
+  uint32 rate_limit_rps = 2;
+  uint32 rate_limit_burst = 3;
+}
+
+// RetentionPolicy 是项目的数据保留策略。
+message RetentionPolicy {
+  // 会话空闲多久后归档到 S3。
+  google.protobuf.Duration archive_after = 1;
+  // 删除的会话多久后清除数据。
+  google.protobuf.Duration purge_after = 2;
+}
+
+// Project 是资源归属单元。
+message Project {
+  string id = 1;
+  string org_id = 2;
+  string name = 3;
+  string slug = 4;
+  ProjectQuotas quotas = 5;
+  RetentionPolicy retention = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// ProjectRoleBinding 是成员在某个项目中的直接角色。
+message ProjectRoleBinding {
+  string project_id = 1;
+  ProjectRole role = 2;
+}
+
+// Member 是组织成员。
+message Member {
+  string user_id = 1;
+  string email = 2;
+  string display_name = 3;
+  OrgRole org_role = 4;
+  repeated ProjectRoleBinding projects = 5;
+  google.protobuf.Timestamp joined_at = 6;
+}
+
+message GetOrganizationRequest {
+  string org_id = 1;
+}
+
+message GetOrganizationResponse {
+  Organization organization = 1;
+}
+
+message ListOrganizationsRequest {
+  PageRequest page = 1;
+}
+
+message ListOrganizationsResponse {
+  repeated Organization organizations = 1;
+  PageResponse page = 2;
+}
+
+message UpdateOrganizationRequest {
+  Organization organization = 1;
+  // 可更新：name。
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateOrganizationResponse {
+  Organization organization = 1;
+}
+
+// NewUser 是要新建的本地账号；初始密码由服务端生成，只返回一次。
+message NewUser {
+  string email = 1;
+  string display_name = 2;
+}
+
+// NewProject 是要同时创建的项目。
+message NewProject {
+  string name = 1;
+  string slug = 2;
+}
+
+message CreateOrganizationRequest {
+  string name = 1;
+  // 全局唯一：1-63 个小写字母、数字或连字符，首尾不能是连字符。
+  string slug = 2;
+  // owner：已有用户，或者新建本地账号，二选一。
+  oneof owner {
+    string owner_user_id = 3;
+    NewUser new_owner = 4;
+  }
+  // 可选：同时创建第一个项目。
+  NewProject first_project = 5;
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+  Member owner = 2;
+  // 新建 owner 账号时的初始密码，只返回这一次。
+  string initial_password = 3;
+  // 设置了 first_project 时的项目。
+  Project project = 4;
+}
+
+message SuspendOrganizationRequest {
+  string org_id = 1;
+  // 必填，最长 500 个字符。
+  string reason = 2;
+}
+
+message SuspendOrganizationResponse {
+  Organization organization = 1;
+}
+
+message ResumeOrganizationRequest {
+  string org_id = 1;
+}
+
+message ResumeOrganizationResponse {
+  Organization organization = 1;
+}
+
+message CreateProjectRequest {
+  string org_id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message CreateProjectResponse {
+  Project project = 1;
+}
+
+message GetProjectRequest {
+  string project_id = 1;
+}
+
+message GetProjectResponse {
+  Project project = 1;
+}
+
+message ListProjectsRequest {
+  string org_id = 1;
+  PageRequest page = 2;
+}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  PageResponse page = 2;
+}
+
+message UpdateProjectRequest {
+  Project project = 1;
+  // 可更新：name、quotas、retention。
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateProjectResponse {
+  Project project = 1;
+}
+
+message DeleteProjectRequest {
+  string project_id = 1;
+  // 必须与项目的 slug 一致（防止误删），否则返回 confirmation_mismatch。
+  string confirm_slug = 2;
+}
+
+message DeleteProjectResponse {}
+
+message CreateUserRequest {
+  string org_id = 1;
+  string email = 2;
+  string display_name = 3;
+  OrgRole org_role = 4;
+  repeated ProjectRoleBinding projects = 5;
+}
+
+message CreateUserResponse {
+  Member member = 1;
+  // 只返回这一次。
+  string initial_password = 2;
+}
+
+message ListMembersRequest {
+  string org_id = 1;
+  // 可选：只列出该项目的成员。
+  string project_id = 2;
+  PageRequest page = 3;
+}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+  PageResponse page = 2;
+}
+
+message SetMemberRoleRequest {
+  string org_id = 1;
+  string user_id = 2;
+  // 设置组织角色；UNSPECIFIED 表示不修改。
+  OrgRole org_role = 3;
+  // 设置某个项目的角色；project_id 为空表示不修改项目角色。
+  ProjectRoleBinding project = 4;
+}
+
+message SetMemberRoleResponse {
+  Member member = 1;
+}
+
+message RemoveMemberRequest {
+  string org_id = 1;
+  string user_id = 2;
+  // 非空时只从该项目移除，否则从组织移除。
+  string project_id = 3;
+}
+
+message RemoveMemberResponse {}

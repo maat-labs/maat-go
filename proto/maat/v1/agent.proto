@@ -1,0 +1,205 @@
+syntax = "proto3";
+
+package maat.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "maat/v1/common.proto";
+import "maat/v1/model.proto";
+
+// AgentService 管理 Agent 与不可变的版本（spec §13.3）。
+service AgentService {
+  // CreateAgent 创建 Agent，可同时带初始版本（成为当前版本）。
+  rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse);
+  rpc GetAgent(GetAgentRequest) returns (GetAgentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateAgentVersion 创建新版本（version = 当前最大值 + 1）。
+  rpc CreateAgentVersion(CreateAgentVersionRequest) returns (CreateAgentVersionResponse);
+  rpc GetAgentVersion(GetAgentVersionRequest) returns (GetAgentVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListAgentVersions(ListAgentVersionsRequest) returns (ListAgentVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetCurrentVersion(SetCurrentVersionRequest) returns (SetCurrentVersionResponse);
+  rpc ArchiveAgent(ArchiveAgentRequest) returns (ArchiveAgentResponse);
+  rpc UnarchiveAgent(UnarchiveAgentRequest) returns (UnarchiveAgentResponse);
+}
+
+// Limits 是 Agent 的限额；未设置（0 或空）的字段取配置 defaults。
+message Limits {
+  // [1, 1000]
+  uint32 max_steps_per_run = 1;
+  // [1, 128]
+  uint32 max_tool_calls_per_step = 2;
+  // [0, 30m]，内联等待工具结果的时长，超过后 workflow Park 退出。
+  google.protobuf.Duration tool_inline_wait = 3;
+  // ≥ 0，0 表示无限等待。
+  google.protobuf.Duration pending_tool_timeout = 4;
+  // [1, 32]，单会话并发线程数。
+  uint32 max_threads = 5;
+  // [1, 256]，单会话线程总数。
+  uint32 max_total_threads = 6;
+}
+
+// SubAgentSpec 是 SubAgent 定义（spec §7.1）。
+message SubAgentSpec {
+  // ^[a-z][a-z0-9_-]{0,31}$
+  string name = 1;
+  string description = 2;
+  string system_prompt = 3;
+  // "inherit" 或模型别名。
+  string model = 4;
+  // 会话工具集的子集；["*"] 表示全部。
+  repeated string tools = 5;
+  uint32 max_steps = 6;
+  bool allow_background = 7;
+}
+
+// CompactionSpec 是上下文压缩策略（spec §10.4）。
+message CompactionSpec {
+  bool enabled = 1;
+  // [0.5, 0.95]，默认 0.8。
+  double threshold = 2;
+  uint32 keep_recent_tokens = 3;
+  // 为空时使用当前模型。
+  string model_alias = 4;
+}
+
+// AgentVersionSpec 是一个 Agent 版本的全部配置（plan S7：以 proto JSON 存储）。
+message AgentVersionSpec {
+  string system_prompt = 1;
+  string default_model_alias = 2;
+  // 对模型别名参数的覆盖。
+  ModelParams params_override = 3;
+  Limits limits = 4;
+  repeated SubAgentSpec subagents = 5;
+  CompactionSpec compaction = 6;
+  // Phase 1 固定为 "builtin"。
+  string harness = 7;
+  // 是否按 schema 校验模型给出的工具参数；未设置时为 true（spec §6.1）。
+  optional bool validate_tool_args = 8;
+}
+
+// Agent 是 Agent 模板。
+message Agent {
+  string id = 1;
+  string project_id = 2;
+  string name = 3;
+  string description = 4;
+  // 0 表示还没有版本。
+  uint32 current_version = 5;
+  google.protobuf.Timestamp archived_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// AgentVersion 是不可变的 Agent 版本。
+message AgentVersion {
+  string agent_id = 1;
+  uint32 version = 2;
+  AgentVersionSpec spec = 3;
+  string created_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message CreateAgentRequest {
+  string project_id = 1;
+  string name = 2;
+  string description = 3;
+  // 可选：初始版本，创建后成为当前版本。
+  AgentVersionSpec initial_version = 4;
+}
+
+message CreateAgentResponse {
+  Agent agent = 1;
+  // 带初始版本时有值。
+  AgentVersion version = 2;
+}
+
+message GetAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+}
+
+message GetAgentResponse {
+  Agent agent = 1;
+}
+
+message ListAgentsRequest {
+  string project_id = 1;
+  bool include_archived = 2;
+  PageRequest page = 3;
+}
+
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+  PageResponse page = 2;
+}
+
+message CreateAgentVersionRequest {
+  string project_id = 1;
+  string agent_id = 2;
+  AgentVersionSpec spec = 3;
+  // 是否同时设为当前版本。
+  bool set_current = 4;
+}
+
+message CreateAgentVersionResponse {
+  AgentVersion version = 1;
+  Agent agent = 2;
+}
+
+message GetAgentVersionRequest {
+  string project_id = 1;
+  string agent_id = 2;
+  // 0 表示当前版本。
+  uint32 version = 3;
+}
+
+message GetAgentVersionResponse {
+  AgentVersion version = 1;
+}
+
+message ListAgentVersionsRequest {
+  string project_id = 1;
+  string agent_id = 2;
+  PageRequest page = 3;
+}
+
+message ListAgentVersionsResponse {
+  repeated AgentVersion versions = 1;
+  PageResponse page = 2;
+}
+
+message SetCurrentVersionRequest {
+  string project_id = 1;
+  string agent_id = 2;
+  uint32 version = 3;
+}
+
+message SetCurrentVersionResponse {
+  Agent agent = 1;
+}
+
+message ArchiveAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+}
+
+message ArchiveAgentResponse {
+  Agent agent = 1;
+}
+
+message UnarchiveAgentRequest {
+  string project_id = 1;
+  string agent_id = 2;
+}
+
+message UnarchiveAgentResponse {
+  Agent agent = 1;
+}

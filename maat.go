@@ -47,15 +47,31 @@ type Client struct {
 	Sessions *Sessions
 	// Checkpoints 列出与标注 checkpoint（spec §8）。
 	Checkpoints *Checkpoints
+	// Projects 管理组织下的项目（P2-S1）。
+	Projects *Projects
+	// Credentials 管理项目的 LLM 端点凭据（P2-S1）。
+	Credentials *Credentials
+	// Models 管理模型别名与查询可用模型（P2-S1）。
+	Models *Models
+	// Agents 管理 Agent 与不可变版本（P2-S1）。
+	Agents *Agents
+	// ApiKeys 管理项目级与组织级 API Key（P2-S1）。
+	ApiKeys *ApiKeys
 
 	cfg config
 	// err 是配置错误；非空时每次调用都返回它。
-	err      error
-	meta     maatv1connect.MetaServiceClient
-	sessions maatv1connect.SessionServiceClient
-	events   maatv1connect.EventServiceClient
-	tools    maatv1connect.ToolServiceClient
-	blobs    maatv1connect.BlobServiceClient
+	err          error
+	meta         maatv1connect.MetaServiceClient
+	sessions     maatv1connect.SessionServiceClient
+	events       maatv1connect.EventServiceClient
+	tools        maatv1connect.ToolServiceClient
+	blobs        maatv1connect.BlobServiceClient
+	projects     maatv1connect.ProjectServiceClient
+	credentials  maatv1connect.CredentialServiceClient
+	modelAliases maatv1connect.ModelAliasServiceClient
+	models       maatv1connect.ModelServiceClient
+	agents       maatv1connect.AgentServiceClient
+	apiKeys      maatv1connect.ApiKeyServiceClient
 	// executorID 标识本 Client 的工具执行器（exe_ 前缀），用于认领与回传。
 	executorID string
 }
@@ -74,8 +90,6 @@ func NewClient(opts ...Option) *Client {
 		cfg.apiKey = os.Getenv(EnvAPIKey)
 	}
 	c := &Client{cfg: cfg, executorID: "exe_" + rand.Text()}
-	c.Sessions = &Sessions{c: c}
-	c.Checkpoints = &Checkpoints{c: c}
 	base, err := normalizeBaseURL(cfg.baseURL)
 	if err == nil && cfg.apiKey == "" {
 		err = ErrNoAPIKey
@@ -87,7 +101,40 @@ func NewClient(opts ...Option) *Client {
 	c.events = maatv1connect.NewEventServiceClient(cfg.httpClient, base, ic)
 	c.tools = maatv1connect.NewToolServiceClient(cfg.httpClient, base, ic)
 	c.blobs = maatv1connect.NewBlobServiceClient(cfg.httpClient, base, ic)
+	c.projects = maatv1connect.NewProjectServiceClient(cfg.httpClient, base, ic)
+	c.credentials = maatv1connect.NewCredentialServiceClient(cfg.httpClient, base, ic)
+	c.modelAliases = maatv1connect.NewModelAliasServiceClient(cfg.httpClient, base, ic)
+	c.models = maatv1connect.NewModelServiceClient(cfg.httpClient, base, ic)
+	c.agents = maatv1connect.NewAgentServiceClient(cfg.httpClient, base, ic)
+	c.apiKeys = maatv1connect.NewApiKeyServiceClient(cfg.httpClient, base, ic)
+	c.bindFacades()
 	return c
+}
+
+func (c *Client) bindFacades() {
+	c.Sessions = &Sessions{c: c}
+	c.Checkpoints = &Checkpoints{c: c}
+	c.Projects = &Projects{c: c}
+	c.Credentials = &Credentials{c: c}
+	c.Models = &Models{c: c}
+	c.Agents = &Agents{c: c}
+	c.ApiKeys = &ApiKeys{c: c}
+}
+
+// WithProject 返回绑定到指定默认项目的浅拷贝客户端，共享底层 HTTP 连接与执行器 ID，
+// 适合持有组织级 Service Key 的调用方在多个项目间安全切换。
+func (c *Client) WithProject(projectID string) *Client {
+	cp := *c
+	cp.cfg.projectID = projectID
+	cp.bindFacades()
+	return &cp
+}
+
+func (c *Client) projectID(explicit string) string {
+	if explicit != "" {
+		return explicit
+	}
+	return c.cfg.projectID
 }
 
 // normalizeBaseURL 校验平台地址并去掉末尾的 "/"。
@@ -122,7 +169,7 @@ type Identity struct {
 	Name string
 	// OrgID 是所属组织。
 	OrgID string
-	// ProjectID 是 API Key 绑定的项目。
+	// ProjectID 是 API Key 绑定的项目；组织级 Service Key 与控制台用户为空。
 	ProjectID string
 	// Scopes 是 API Key 的权限，例如 "sessions:write"。
 	Scopes []string

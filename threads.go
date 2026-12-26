@@ -56,7 +56,7 @@ func (s *Session) Threads(ctx context.Context) ([]Thread, error) {
 		var res *maatv1.ListThreadsResponse
 		err := s.c.call(ctx, true, func(ctx context.Context) error {
 			r, err := s.c.sessions.ListThreads(ctx, connect.NewRequest(&maatv1.ListThreadsRequest{
-				SessionId: s.ID, Page: &maatv1.PageRequest{PageToken: token},
+				ProjectId: s.projectID(), SessionId: s.ID, Page: &maatv1.PageRequest{PageToken: token},
 			}))
 			if err != nil {
 				return err

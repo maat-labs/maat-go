@@ -512,7 +512,9 @@ type ClaimToolCallRequest struct {
 	// 以 exe_ 开头，由 SDK 进程生成。
 	ExecutorId string `protobuf:"bytes,2,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
 	// 默认 60，范围 [10, 600]。
-	LeaseSeconds  uint32 `protobuf:"varint,3,opt,name=lease_seconds,json=leaseSeconds,proto3" json:"lease_seconds,omitempty"`
+	LeaseSeconds uint32 `protobuf:"varint,3,opt,name=lease_seconds,json=leaseSeconds,proto3" json:"lease_seconds,omitempty"`
+	// 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+	ProjectId     string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -566,6 +568,13 @@ func (x *ClaimToolCallRequest) GetLeaseSeconds() uint32 {
 		return x.LeaseSeconds
 	}
 	return 0
+}
+
+func (x *ClaimToolCallRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
 }
 
 type ClaimToolCallResponse struct {
@@ -638,10 +647,12 @@ func (x *ClaimToolCallResponse) GetArgs() *structpb.Struct {
 }
 
 type RenewToolCallLeaseRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ToolCallId    string                 `protobuf:"bytes,1,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
-	LeaseToken    string                 `protobuf:"bytes,2,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
-	LeaseSeconds  uint32                 `protobuf:"varint,3,opt,name=lease_seconds,json=leaseSeconds,proto3" json:"lease_seconds,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ToolCallId   string                 `protobuf:"bytes,1,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	LeaseToken   string                 `protobuf:"bytes,2,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
+	LeaseSeconds uint32                 `protobuf:"varint,3,opt,name=lease_seconds,json=leaseSeconds,proto3" json:"lease_seconds,omitempty"`
+	// 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+	ProjectId     string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -697,6 +708,13 @@ func (x *RenewToolCallLeaseRequest) GetLeaseSeconds() uint32 {
 	return 0
 }
 
+func (x *RenewToolCallLeaseRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type RenewToolCallLeaseResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	LeaseExpiresAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=lease_expires_at,json=leaseExpiresAt,proto3" json:"lease_expires_at,omitempty"`
@@ -750,7 +768,9 @@ type SubmitToolResultRequest struct {
 	// 不透明字符串（≤ 1KB），附加到这些结果被并入时生成的 checkpoint 上（spec §8.4）。
 	ExecutorStateRef string `protobuf:"bytes,4,opt,name=executor_state_ref,json=executorStateRef,proto3" json:"executor_state_ref,omitempty"`
 	// 回传者；用于隐式认领与同一执行器重复提交的幂等判定。
-	ExecutorId    string `protobuf:"bytes,5,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
+	ExecutorId string `protobuf:"bytes,5,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
+	// 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+	ProjectId     string `protobuf:"bytes,6,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -820,6 +840,13 @@ func (x *SubmitToolResultRequest) GetExecutorId() string {
 	return ""
 }
 
+func (x *SubmitToolResultRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 type SubmitToolResultResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ToolCall      *ToolCall              `protobuf:"bytes,1,opt,name=tool_call,json=toolCall,proto3" json:"tool_call,omitempty"`
@@ -865,8 +892,10 @@ func (x *SubmitToolResultResponse) GetToolCall() *ToolCall {
 }
 
 type SubmitToolResultsRequest struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Results       []*SubmitToolResultRequest `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	state   protoimpl.MessageState     `protogen:"open.v1"`
+	Results []*SubmitToolResultRequest `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// 为空时取 API Key 绑定的项目；组织级 Service Key 必须显式传入。
+	ProjectId     string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -906,6 +935,13 @@ func (x *SubmitToolResultsRequest) GetResults() []*SubmitToolResultRequest {
 		return x.Results
 	}
 	return nil
+}
+
+func (x *SubmitToolResultsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
 }
 
 // SubmitToolResultOutcome 是批量回传中单条的结果。
@@ -1213,27 +1249,31 @@ const file_maat_v1_tool_proto_rawDesc = "" +
 	"\vtraceparent\x18\x15 \x01(\tR\vtraceparent\x129\n" +
 	"\n" +
 	"created_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12=\n" +
-	"\fcompleted_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"~\n" +
+	"\fcompleted_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\x9d\x01\n" +
 	"\x14ClaimToolCallRequest\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12\x1f\n" +
 	"\vexecutor_id\x18\x02 \x01(\tR\n" +
 	"executorId\x12#\n" +
-	"\rlease_seconds\x18\x03 \x01(\rR\fleaseSeconds\"\xdb\x01\n" +
+	"\rlease_seconds\x18\x03 \x01(\rR\fleaseSeconds\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tR\tprojectId\"\xdb\x01\n" +
 	"\x15ClaimToolCallResponse\x12.\n" +
 	"\ttool_call\x18\x01 \x01(\v2\x11.maat.v1.ToolCallR\btoolCall\x12\x1f\n" +
 	"\vlease_token\x18\x02 \x01(\tR\n" +
 	"leaseToken\x12D\n" +
 	"\x10lease_expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0eleaseExpiresAt\x12+\n" +
-	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\"\x83\x01\n" +
+	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\"\xa2\x01\n" +
 	"\x19RenewToolCallLeaseRequest\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12\x1f\n" +
 	"\vlease_token\x18\x02 \x01(\tR\n" +
 	"leaseToken\x12#\n" +
-	"\rlease_seconds\x18\x03 \x01(\rR\fleaseSeconds\"b\n" +
+	"\rlease_seconds\x18\x03 \x01(\rR\fleaseSeconds\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x04 \x01(\tR\tprojectId\"b\n" +
 	"\x1aRenewToolCallLeaseResponse\x12D\n" +
-	"\x10lease_expires_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x0eleaseExpiresAt\"\xd8\x01\n" +
+	"\x10lease_expires_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x0eleaseExpiresAt\"\xf7\x01\n" +
 	"\x17SubmitToolResultRequest\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12\x1f\n" +
@@ -1242,11 +1282,15 @@ const file_maat_v1_tool_proto_rawDesc = "" +
 	"\x06result\x18\x03 \x01(\v2\x13.maat.v1.ToolResultR\x06result\x12,\n" +
 	"\x12executor_state_ref\x18\x04 \x01(\tR\x10executorStateRef\x12\x1f\n" +
 	"\vexecutor_id\x18\x05 \x01(\tR\n" +
-	"executorId\"J\n" +
+	"executorId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x06 \x01(\tR\tprojectId\"J\n" +
 	"\x18SubmitToolResultResponse\x12.\n" +
-	"\ttool_call\x18\x01 \x01(\v2\x11.maat.v1.ToolCallR\btoolCall\"V\n" +
+	"\ttool_call\x18\x01 \x01(\v2\x11.maat.v1.ToolCallR\btoolCall\"u\n" +
 	"\x18SubmitToolResultsRequest\x12:\n" +
-	"\aresults\x18\x01 \x03(\v2 .maat.v1.SubmitToolResultRequestR\aresults\"\xe2\x01\n" +
+	"\aresults\x18\x01 \x03(\v2 .maat.v1.SubmitToolResultRequestR\aresults\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\"\xe2\x01\n" +
 	"\x17SubmitToolResultOutcome\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12.\n" +

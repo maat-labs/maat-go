@@ -240,6 +240,8 @@ message SessionFilter {
   bool has_error = 7;
   // 默认只列出 active；为 true 时也包括 archived。
   bool include_archived = 8;
+  // 会话当前使用的模型别名。
+  string model = 9;
 }
 
 message CreateSessionRequest {
